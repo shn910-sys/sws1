@@ -71,6 +71,17 @@
   .even  { color: #111111; }
   .over  { color: #c41c1c; }
 
+  /* 화면 위쪽 안내 문구 */
+  .notice {
+    position: fixed; top: 8px; left: 50%; transform: translateX(-50%);
+    width: calc(100% - 24px); max-width: 456px; z-index: 10;
+    padding: 14px 16px; border-radius: 12px; font-weight: 700; text-align: center;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.25);
+  }
+  .notice[hidden] { display: none; }
+  .notice.ok  { background: #1b5e20; color: #ffffff; }
+  .notice.err { background: #b71c1c; color: #ffffff; }
+
   /* 결과 */
   .result-row { display: flex; justify-content: space-between; align-items: baseline; padding: 6px 0; }
   .result-row .val { font-size: 26px; font-weight: 800; }
@@ -88,6 +99,9 @@
 </style>
 </head>
 <body>
+<!-- 안내 문구 (저장 실패 등) -->
+<div class="notice" id="notice" role="status" aria-live="assertive" hidden></div>
+
 <div class="wrap">
 
   <!-- 소리 켜기/끄기 (아직 동작 없음) -->
@@ -103,8 +117,8 @@
     <p class="date" id="today">&nbsp;</p>
     <p class="course-label">골프장</p>
     <div class="course-btns">
-      <button type="button" class="on">삽교</button>
-      <button type="button">기타</button>
+      <button type="button" data-course="삽교" class="on" aria-pressed="true">삽교</button>
+      <button type="button" data-course="기타" aria-pressed="false">기타</button>
     </div>
   </section>
 
@@ -172,6 +186,27 @@
   // 홀별 타수 — 안 적은 홀은 null
   const MIN_SCORE = 1, MAX_SCORE = 10;
   const scores = new Array(18).fill(null);
+  let course = '삽교'; // 기본은 삽교
+
+  // 휴대폰 안 저장 칸 이름
+  const DRAFT_KEY = 'pg_draft';   // 입력 중인 내용 (임시 저장)
+
+  // 오늘 날짜를 "2026-12-18" 모양으로
+  function todayKey() {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  // 화면 위쪽에 안내 문구 보여 주기 (ms를 주면 그만큼 뒤에 사라짐)
+  let noticeTimer = null;
+  function showNotice(text, kind, ms) {
+    const el = document.getElementById('notice');
+    el.textContent = text;
+    el.className = 'notice ' + (kind || 'ok');
+    el.hidden = false;
+    clearTimeout(noticeTimer);
+    if (ms) noticeTimer = setTimeout(function () { el.hidden = true; }, ms);
+  }
 
   // 파와의 차이를 글자로: −1, 파, +2
   function diffText(d) {
@@ -233,13 +268,71 @@
     }
     showScore(i);
     showTotal();
+    saveDraft();
   }
+
+  // 입력 중인 내용을 휴대폰에 임시 저장
+  function saveDraft() {
+    try {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({ date: todayKey(), course: course, scores: scores }));
+      // 저장이 다시 잘 되면 빨간 안내는 치움
+      const n = document.getElementById('notice');
+      if (n.classList.contains('err')) n.hidden = true;
+    } catch (err) {
+      showNotice('입력한 내용을 저장하지 못했어요. 화면을 닫지 말아 주세요.', 'err');
+    }
+  }
+
+  // 다시 열었을 때 임시 저장한 내용 불러오기
+  function loadDraft() {
+    let draft = null;
+    try {
+      const text = localStorage.getItem(DRAFT_KEY);
+      if (text) draft = JSON.parse(text);
+    } catch (err) {
+      showNotice('입력하던 내용을 불러오지 못했어요.', 'err', 5000);
+      return;
+    }
+    if (!draft || typeof draft !== 'object') return;
+    // 골프장 — 삽교 또는 기타만
+    if (draft.course === '삽교' || draft.course === '기타') course = draft.course;
+    // 타수 — 1~10타 또는 빈칸만 받아들임
+    if (Array.isArray(draft.scores)) {
+      for (let i = 0; i < 18; i++) {
+        const v = draft.scores[i];
+        scores[i] = (Number.isInteger(v) && v >= MIN_SCORE && v <= MAX_SCORE) ? v : null;
+      }
+    }
+  }
+
+  // 고른 골프장 버튼을 색으로 표시
+  function showCourse() {
+    document.querySelectorAll('.course-btns button').forEach(function (b) {
+      const on = b.dataset.course === course;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  document.querySelector('.course-btns').addEventListener('click', function (e) {
+    const btn = e.target.closest('button[data-course]');
+    if (!btn) return;
+    course = btn.dataset.course;
+    showCourse();
+    saveDraft();
+  });
 
   document.querySelector('.halves').addEventListener('click', function (e) {
     const btn = e.target.closest('button[data-hole]');
     if (!btn) return;
     changeScore(Number(btn.dataset.hole), Number(btn.dataset.step));
   });
+
+  // 처음 열 때: 임시 저장한 내용을 불러와서 화면에 보여 주기
+  loadDraft();
+  for (let i = 0; i < 18; i++) showScore(i);
+  showTotal();
+  showCourse();
 </script>
 </body>
 </html>
