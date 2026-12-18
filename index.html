@@ -63,8 +63,13 @@
   .par { color: #333333; }
   .hole-bottom { display: flex; align-items: center; gap: 4px; margin-top: 2px; }
   .hole-bottom button { width: 48px; height: 48px; flex: none; font-size: 26px; line-height: 1; padding: 0; }
-  .score { flex: 1; text-align: center; font-size: 26px; font-weight: 800; }
+  .score { flex: 1; min-width: 0; text-align: center; font-size: 26px; font-weight: 800; line-height: 1; }
+  .score .diff { display: block; font-size: 18px; font-weight: 700; margin-top: 3px; } /* 숫자 아래 "−1", "파", "+2" */
   .score.empty { color: #8a8a8a; } /* 미기록 홀은 회색 – */
+  /* 파와 비교한 색 — 적으면 파랑, 같으면 검정, 많으면 빨강 */
+  .under { color: #0b47b8; }
+  .even  { color: #111111; }
+  .over  { color: #c41c1c; }
 
   /* 결과 */
   .result-row { display: flex; justify-content: space-between; align-items: baseline; padding: 6px 0; }
@@ -115,8 +120,8 @@
   <!-- 4. 이번 라운드 결과 -->
   <section class="box">
     <h2>이번 라운드</h2>
-    <div class="result-row"><span>합계</span><span class="val">–</span></div>
-    <div class="result-row"><span>파 대비</span><span class="val">–</span></div>
+    <div class="result-row"><span>합계</span><span class="val" id="total">–</span></div>
+    <div class="result-row"><span>파 대비</span><span class="val" id="vsPar">–</span></div>
   </section>
 
   <!-- 5. 저장 버튼 (아직 동작 없음) -->
@@ -168,16 +173,52 @@
   const MIN_SCORE = 1, MAX_SCORE = 10;
   const scores = new Array(18).fill(null);
 
+  // 파와의 차이를 글자로: −1, 파, +2
+  function diffText(d) {
+    if (d === 0) return '파';
+    return d > 0 ? '+' + d : '−' + (-d);
+  }
+  // 파와의 차이에 맞는 색 이름
+  function diffClass(d) {
+    return d < 0 ? 'under' : (d > 0 ? 'over' : 'even');
+  }
+
   // 한 홀의 타수 칸을 다시 보여 주기
   function showScore(i) {
     const el = document.getElementById('score' + i);
+    el.classList.remove('empty', 'under', 'even', 'over');
     if (scores[i] === null) {
       el.textContent = '–';
       el.classList.add('empty');
     } else {
-      el.textContent = scores[i];
-      el.classList.remove('empty');
+      const d = scores[i] - PARS[i];
+      el.innerHTML = scores[i] + '<span class="diff">' + diffText(d) + '</span>';
+      el.classList.add(diffClass(d));
     }
+  }
+
+  // 이번 라운드 합계와 파 대비 — 기록한 홀만 셉니다
+  function showTotal() {
+    let total = 0, parSum = 0, played = 0;
+    for (let i = 0; i < 18; i++) {
+      if (scores[i] !== null) {
+        total += scores[i];
+        parSum += PARS[i];
+        played++;
+      }
+    }
+    const totalEl = document.getElementById('total');
+    const vsEl = document.getElementById('vsPar');
+    vsEl.classList.remove('under', 'even', 'over');
+    if (played === 0) {
+      totalEl.textContent = '–';
+      vsEl.textContent = '–';
+      return;
+    }
+    const d = total - parSum;
+    totalEl.textContent = total + '타';
+    vsEl.textContent = d === 0 ? '0 (파)' : diffText(d);
+    vsEl.classList.add(diffClass(d));
   }
 
   // [+] [−] 누르기
@@ -191,6 +232,7 @@
       scores[i] = cur > MIN_SCORE ? cur - 1 : null;   // 1타에서 [−] → 빈칸
     }
     showScore(i);
+    showTotal();
   }
 
   document.querySelector('.halves').addEventListener('click', function (e) {
