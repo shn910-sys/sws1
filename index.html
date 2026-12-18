@@ -501,6 +501,12 @@
       return;
     }
     if (!draft || typeof draft !== 'object') return;
+    // 날짜가 오늘이 아니면 (어제 입력하다 만 기록) 불러오지 않고 지움
+    if (draft.date !== todayKey()) {
+      removeDraft();
+      if (draftHasScores(draft)) showNotice('어제 입력하다 만 기록은 지웠어요', 'ok', 3000);
+      return;
+    }
     // 골프장 — 삽교 또는 기타만
     if (draft.course === '삽교' || draft.course === '기타') course = draft.course;
     // 타수 — 1~10타 또는 빈칸만 받아들임
@@ -510,6 +516,19 @@
     }
     if (Number.isInteger(draft.hole) && draft.hole >= 0 && draft.hole < 18) curHole = draft.hole;
     showResult = draft.result === true;
+  }
+
+  // 임시 저장만 지우기 (저장한 기록·이름·기본 타수·소리 설정은 건드리지 않음)
+  function removeDraft() {
+    try { localStorage.removeItem(DRAFT_KEY); } catch (err) { /* 못 지워도 다음 입력 때 덮어씀 */ }
+  }
+
+  // 임시 저장에 적힌 타수가 하나라도 있는지 (나와 함께 친 사람 모두)
+  function draftHasScores(draft) {
+    const lists = [draft.scores].concat(Array.isArray(draft.others) ? draft.others : []);
+    return lists.some(function (l) {
+      return Array.isArray(l) && l.some(function (v) { return v !== null && v !== undefined; });
+    });
   }
 
   // 저장된 타수를 확인하며 옮겨 담기
@@ -1134,6 +1153,35 @@
   showCourse();
   showHoles();
   showMode();
+
+  // 앱을 켜 둔 채 날짜가 바뀐 경우: 화면으로 돌아왔을 때 확인
+  let shownDate = todayKey();
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState !== 'visible') return;
+    const today = todayKey();
+    if (today === shownDate) return;
+    shownDate = today;
+    // 입력하던 칸에 타수가 있었는지
+    let had = false;
+    for (let p = 0; p < 4; p++) {
+      const sc = scoresOf(p);
+      if (sc && sc.some(function (v) { return v !== null; })) had = true;
+    }
+    // 입력칸(나와 함께 친 사람), 보던 홀, 결과표 상태 모두 비우기
+    for (let i = 0; i < 18; i++) {
+      scores[i] = null;
+      for (let p = 1; p < 4; p++) others[p][i] = null;
+    }
+    curHole = 0;
+    showResult = false;
+    removeDraft();
+    // 맨 위 날짜, 화면, 오늘 평균을 새 날짜로
+    document.getElementById('today').textContent = dateText(today);
+    showHoles();
+    if (mode > 1) showMulti();
+    showRounds();
+    if (had) showNotice('어제 입력하다 만 기록은 지웠어요', 'ok', 3000);
+  });
 </script>
 </body>
 </html>
