@@ -27,6 +27,7 @@
     color: #1b5e20;
     font-weight: 700;
     cursor: pointer;
+    touch-action: manipulation; /* 빠르게 두 번 눌러도 화면이 커지지 않게 */
   }
 
   /* 맨 위: 소리 버튼 */
@@ -143,7 +144,7 @@
   document.getElementById('today').textContent =
     now.getFullYear() + '년 ' + (now.getMonth() + 1) + '월 ' + now.getDate() + '일 (' + DAYS[now.getDay()] + ')';
 
-  // 18홀 칸 그리기 — 1~9홀은 왼쪽, 10~18홀은 오른쪽 (버튼은 아직 동작 없음)
+  // 18홀 칸 그리기 — 1~9홀은 왼쪽, 10~18홀은 오른쪽
   function holeHtml(i) {
     return '<div class="hole">' +
         '<div class="hole-top">' +
@@ -151,9 +152,9 @@
           '<span class="par">파 ' + PARS[i] + '</span>' +
         '</div>' +
         '<div class="hole-bottom">' +
-          '<button type="button" aria-label="' + (i + 1) + '번 홀 한 타 빼기">−</button>' +
-          '<span class="score empty">–</span>' +
-          '<button type="button" aria-label="' + (i + 1) + '번 홀 한 타 더하기">+</button>' +
+          '<button type="button" data-hole="' + i + '" data-step="-1" aria-label="' + (i + 1) + '번 홀 한 타 빼기">−</button>' +
+          '<span class="score empty" id="score' + i + '" aria-live="polite">–</span>' +
+          '<button type="button" data-hole="' + i + '" data-step="1" aria-label="' + (i + 1) + '번 홀 한 타 더하기">+</button>' +
         '</div>' +
       '</div>';
   }
@@ -162,6 +163,41 @@
   for (let i = 9; i < 18; i++) back += holeHtml(i);
   document.getElementById('front').innerHTML = front;
   document.getElementById('back').innerHTML = back;
+
+  // 홀별 타수 — 안 적은 홀은 null
+  const MIN_SCORE = 1, MAX_SCORE = 10;
+  const scores = new Array(18).fill(null);
+
+  // 한 홀의 타수 칸을 다시 보여 주기
+  function showScore(i) {
+    const el = document.getElementById('score' + i);
+    if (scores[i] === null) {
+      el.textContent = '–';
+      el.classList.add('empty');
+    } else {
+      el.textContent = scores[i];
+      el.classList.remove('empty');
+    }
+  }
+
+  // [+] [−] 누르기
+  function changeScore(i, step) {
+    const cur = scores[i];
+    if (step > 0) {
+      if (cur === null) scores[i] = PARS[i];          // 처음 [+] → 파 숫자부터
+      else if (cur < MAX_SCORE) scores[i] = cur + 1;  // 10타에서는 그대로
+    } else {
+      if (cur === null) return;                       // 빈칸에서 [−] → 그대로
+      scores[i] = cur > MIN_SCORE ? cur - 1 : null;   // 1타에서 [−] → 빈칸
+    }
+    showScore(i);
+  }
+
+  document.querySelector('.halves').addEventListener('click', function (e) {
+    const btn = e.target.closest('button[data-hole]');
+    if (!btn) return;
+    changeScore(Number(btn.dataset.hole), Number(btn.dataset.step));
+  });
 </script>
 </body>
 </html>
