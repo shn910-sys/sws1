@@ -52,23 +52,18 @@
   .course-btns button.on { background: #1b5e20; color: #ffffff; } /* 고른 골프장 */
 
   /* 18홀 입력칸 */
-  .holes-head, .hole {
-    display: grid;
-    grid-template-columns: 58px 52px 1fr 120px;
-    align-items: center;
-    column-gap: 6px;
-  }
-  .holes-head { font-size: 18px; color: #444444; font-weight: 700; padding: 0 2px 6px; border-bottom: 2px solid #c8d6c9; }
-  .holes-head .c { text-align: center; }
-  .hole { padding: 8px 2px; border-bottom: 1px solid #dddddd; }
-  .hole:last-child { border-bottom: none; }
-  .hole-no { font-weight: 700; font-size: 20px; }
-  .par { text-align: center; color: #333333; }
-  .score { text-align: center; font-size: 26px; font-weight: 800; }
+  .holes-box { padding: 10px 8px; }
+  .halves { display: flex; gap: 8px; } /* 전반(왼쪽) · 후반(오른쪽) 나란히 */
+  .half { flex: 1; min-width: 0; }
+  .half-line { margin: 0 0 6px; font-weight: 700; color: #1b5e20; text-align: center; }
+  .hole { border: 1px solid #d6d6d6; border-radius: 10px; padding: 6px 4px; margin-bottom: 6px; }
+  .hole-top { display: flex; justify-content: space-between; align-items: baseline; padding: 0 2px; }
+  .hole-no { font-weight: 800; font-size: 20px; }
+  .par { color: #333333; }
+  .hole-bottom { display: flex; align-items: center; gap: 4px; margin-top: 2px; }
+  .hole-bottom button { width: 48px; height: 48px; flex: none; font-size: 26px; line-height: 1; padding: 0; }
+  .score { flex: 1; text-align: center; font-size: 26px; font-weight: 800; }
   .score.empty { color: #8a8a8a; } /* 미기록 홀은 회색 – */
-  .btns { display: flex; gap: 8px; }
-  .btns button { width: 56px; height: 52px; font-size: 28px; line-height: 1; padding: 0; }
-  .half-line { margin: 10px 0 4px; font-weight: 700; color: #1b5e20; }
 
   /* 결과 */
   .result-row { display: flex; justify-content: space-between; align-items: baseline; padding: 6px 0; }
@@ -108,12 +103,12 @@
   </section>
 
   <!-- 3. 18홀 입력칸 -->
-  <section class="box">
+  <section class="box holes-box">
     <h2>홀별 타수</h2>
-    <div class="holes-head">
-      <span>홀</span><span class="c">파</span><span class="c">타수</span><span class="c">빼기 · 더하기</span>
+    <div class="halves">
+      <div class="half"><p class="half-line">전반 1~9홀</p><div id="front"></div></div>
+      <div class="half"><p class="half-line">후반 10~18홀</p><div id="back"></div></div>
     </div>
-    <div id="holes"></div>
   </section>
 
   <!-- 4. 이번 라운드 결과 -->
@@ -148,24 +143,25 @@
   document.getElementById('today').textContent =
     now.getFullYear() + '년 ' + (now.getMonth() + 1) + '월 ' + now.getDate() + '일 (' + DAYS[now.getDay()] + ')';
 
-  // 18홀 줄 그리기 (버튼은 아직 동작 없음)
-  const holesBox = document.getElementById('holes');
-  let html = '';
-  for (let i = 0; i < 18; i++) {
-    if (i === 0) html += '<p class="half-line">전반 (1~9홀)</p>';
-    if (i === 9) html += '<p class="half-line">후반 (10~18홀)</p>';
-    html +=
-      '<div class="hole">' +
-        '<span class="hole-no">' + (i + 1) + '번</span>' +
-        '<span class="par">파 ' + PARS[i] + '</span>' +
-        '<span class="score empty">–</span>' +
-        '<span class="btns">' +
+  // 18홀 칸 그리기 — 1~9홀은 왼쪽, 10~18홀은 오른쪽 (버튼은 아직 동작 없음)
+  function holeHtml(i) {
+    return '<div class="hole">' +
+        '<div class="hole-top">' +
+          '<span class="hole-no">' + (i + 1) + '번</span>' +
+          '<span class="par">파 ' + PARS[i] + '</span>' +
+        '</div>' +
+        '<div class="hole-bottom">' +
           '<button type="button" aria-label="' + (i + 1) + '번 홀 한 타 빼기">−</button>' +
+          '<span class="score empty">–</span>' +
           '<button type="button" aria-label="' + (i + 1) + '번 홀 한 타 더하기">+</button>' +
-        '</span>' +
+        '</div>' +
       '</div>';
   }
-  holesBox.innerHTML = html;
+  let front = '', back = '';
+  for (let i = 0; i < 9; i++) front += holeHtml(i);
+  for (let i = 9; i < 18; i++) back += holeHtml(i);
+  document.getElementById('front').innerHTML = front;
+  document.getElementById('back').innerHTML = back;
 </script>
 </body>
 </html>
