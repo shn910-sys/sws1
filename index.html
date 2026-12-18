@@ -95,6 +95,10 @@
   /* 누적 결과 */
   .avg-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #dddddd; }
   .avg-row .val { font-weight: 800; }
+  .avg-row small { font-size: 18px; color: #444444; } /* "(18홀)" 안내 */
+  /* 홀 칸 아래 "삽교 평균 3.4" */
+  .hole-avg { text-align: center; color: #3d3d3d; margin-top: 2px; white-space: nowrap; letter-spacing: -0.3px; }
+  .hole-avg[hidden] { display: none; }
   /* 지난 기록 목록 */
   .rounds { list-style: none; margin: 0; padding: 0; }
   .round { padding: 12px 0; border-bottom: 1px solid #dddddd; }
@@ -156,9 +160,9 @@
   <!-- 6. 누적 결과 -->
   <section class="box">
     <h2>누적 결과</h2>
-    <div class="avg-row"><span>오늘 평균</span><span class="val">–</span></div>
-    <div class="avg-row"><span>이번 달 평균</span><span class="val">–</span></div>
-    <div class="avg-row"><span>전체 평균</span><span class="val">–</span></div>
+    <div class="avg-row"><span>오늘 평균</span><span class="val" id="avgToday">–</span></div>
+    <div class="avg-row"><span>이번 달 평균 <small>(18홀)</small></span><span class="val" id="avgMonth">–</span></div>
+    <div class="avg-row"><span>전체 평균 <small>(18홀)</small></span><span class="val" id="avgAll">–</span></div>
     <h2 style="margin-top:18px">지난 기록</h2>
     <p class="empty-msg" id="emptyMsg">첫 기록을 남겨 보세요</p>
     <ul class="rounds" id="rounds"></ul>
@@ -192,6 +196,7 @@
           '<span class="score empty" id="score' + i + '" aria-live="polite">–</span>' +
           '<button type="button" data-hole="' + i + '" data-step="1" aria-label="' + (i + 1) + '번 홀 한 타 더하기">+</button>' +
         '</div>' +
+        '<div class="hole-avg" id="holeAvg' + i + '" hidden></div>' +
       '</div>';
   }
   let front = '', back = '';
@@ -380,8 +385,50 @@
     return sum;
   }
 
+  // 평균을 "68.3타"처럼 소수점 첫째 자리까지
+  function avgText(list) {
+    if (list.length === 0) return '–';
+    let sum = 0;
+    list.forEach(function (r) { sum += r.total; });
+    return (sum / list.length).toFixed(1) + '타';
+  }
+
+  // 오늘·이번 달·전체 평균과 홀별 평균(삽교) 보여 주기
+  function showAverages() {
+    const today = todayKey();
+    const month = today.slice(0, 7); // "2026-12"
+    const full = rounds.filter(function (r) { return r.holesPlayed === 18; });
+
+    // 오늘 평균 — 오늘 라운드가 1개면 그 합계, 2개 이상이면 평균 (홀 수 상관없이)
+    const todays = rounds.filter(function (r) { return r.date === today; });
+    document.getElementById('avgToday').textContent =
+      todays.length === 1 ? todays[0].total + '타' : avgText(todays);
+    // 이번 달·전체 평균 — 18홀을 다 친 라운드만
+    document.getElementById('avgMonth').textContent =
+      avgText(full.filter(function (r) { return String(r.date).slice(0, 7) === month; }));
+    document.getElementById('avgAll').textContent = avgText(full);
+
+    // 홀별 평균 — 삽교 기록 중 그 홀을 적은 것만
+    const sapgyo = rounds.filter(function (r) { return r.course === '삽교'; });
+    for (let i = 0; i < 18; i++) {
+      let sum = 0, cnt = 0;
+      sapgyo.forEach(function (r) {
+        const v = r.scores[i];
+        if (typeof v === 'number') { sum += v; cnt++; }
+      });
+      const el = document.getElementById('holeAvg' + i);
+      if (cnt === 0) {
+        el.hidden = true;
+      } else {
+        el.textContent = '삽교 평균 ' + (sum / cnt).toFixed(1);
+        el.hidden = false;
+      }
+    }
+  }
+
   // 지난 기록 목록 그리기 — 최신 기록이 맨 위
   function showRounds() {
+    showAverages();
     const ul = document.getElementById('rounds');
     ul.innerHTML = '';
     document.getElementById('emptyMsg').hidden = rounds.length > 0;
