@@ -95,6 +95,18 @@
   /* 누적 결과 */
   .avg-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #dddddd; }
   .avg-row .val { font-weight: 800; }
+  /* 지난 기록 목록 */
+  .rounds { list-style: none; margin: 0; padding: 0; }
+  .round { padding: 12px 0; border-bottom: 1px solid #dddddd; }
+  .round-row { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+  .round:last-child { border-bottom: none; }
+  .round-info { flex: 1; min-width: 0; }
+  .round-date { font-weight: 700; }
+  .round-score { margin-top: 2px; }
+  .round-score b { font-size: 22px; }
+  .round-date .sub { color: #444444; font-weight: 400; white-space: nowrap; } /* "12홀 기록" */
+  .del-btn { flex: none; padding: 0 14px; border-color: #b71c1c; color: #b71c1c; }
+
   .empty-msg { margin: 14px 0 0; padding: 14px; background: #f1f6f1; border-radius: 10px; text-align: center; color: #333333; }
 </style>
 </head>
@@ -138,8 +150,8 @@
     <div class="result-row"><span>파 대비</span><span class="val" id="vsPar">–</span></div>
   </section>
 
-  <!-- 5. 저장 버튼 (아직 동작 없음) -->
-  <button type="button" class="save-btn">저장</button>
+  <!-- 5. 저장 버튼 -->
+  <button type="button" class="save-btn" id="saveBtn">저장</button>
 
   <!-- 6. 누적 결과 -->
   <section class="box">
@@ -148,7 +160,8 @@
     <div class="avg-row"><span>이번 달 평균</span><span class="val">–</span></div>
     <div class="avg-row"><span>전체 평균</span><span class="val">–</span></div>
     <h2 style="margin-top:18px">지난 기록</h2>
-    <p class="empty-msg">첫 기록을 남겨 보세요</p>
+    <p class="empty-msg" id="emptyMsg">첫 기록을 남겨 보세요</p>
+    <ul class="rounds" id="rounds"></ul>
   </section>
 
 </div>
@@ -159,9 +172,13 @@
 
   // 오늘 날짜를 "2026년 12월 18일 (금)"처럼 보여 주기
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
-  const now = new Date();
-  document.getElementById('today').textContent =
-    now.getFullYear() + '년 ' + (now.getMonth() + 1) + '월 ' + now.getDate() + '일 (' + DAYS[now.getDay()] + ')';
+  // "2026-12-18" → "2026년 12월 18일 (금)"
+  function dateText(ymd) {
+    const parts = String(ymd).split('-').map(Number);
+    const d = new Date(parts[0], parts[1] - 1, parts[2]);
+    if (isNaN(d.getTime())) return String(ymd);
+    return d.getFullYear() + '년 ' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일 (' + DAYS[d.getDay()] + ')';
+  }
 
   // 18홀 칸 그리기 — 1~9홀은 왼쪽, 10~18홀은 오른쪽
   function holeHtml(i) {
@@ -190,6 +207,7 @@
 
   // 휴대폰 안 저장 칸 이름
   const DRAFT_KEY = 'pg_draft';   // 입력 중인 내용 (임시 저장)
+  const ROUNDS_KEY = 'pg_rounds'; // 저장한 라운드 목록
 
   // 오늘 날짜를 "2026-12-18" 모양으로
   function todayKey() {
@@ -328,7 +346,142 @@
     changeScore(Number(btn.dataset.hole), Number(btn.dataset.step));
   });
 
-  // 처음 열 때: 임시 저장한 내용을 불러와서 화면에 보여 주기
+  // ── 저장한 라운드 ──
+  let rounds = [];
+
+  // 저장한 라운드 목록 불러오기
+  function loadRounds() {
+    try {
+      const text = localStorage.getItem(ROUNDS_KEY);
+      const list = text ? JSON.parse(text) : [];
+      rounds = Array.isArray(list) ? list.filter(function (r) {
+        return r && typeof r === 'object' && Array.isArray(r.scores) && typeof r.total === 'number';
+      }) : [];
+    } catch (err) {
+      rounds = [];
+      showNotice('지난 기록을 불러오지 못했어요.', 'err', 5000);
+    }
+  }
+
+  // 라운드 목록을 휴대폰에 쓰기 — 잘 되면 true
+  function writeRounds(list) {
+    try {
+      localStorage.setItem(ROUNDS_KEY, JSON.stringify(list));
+      return true;
+    } catch (err) {
+      return false;
+    }
+  }
+
+  // 기록한 홀들의 파 합계
+  function parSumOf(sc) {
+    let sum = 0;
+    for (let i = 0; i < 18; i++) if (sc[i] !== null && sc[i] !== undefined) sum += PARS[i];
+    return sum;
+  }
+
+  // 지난 기록 목록 그리기 — 최신 기록이 맨 위
+  function showRounds() {
+    const ul = document.getElementById('rounds');
+    ul.innerHTML = '';
+    document.getElementById('emptyMsg').hidden = rounds.length > 0;
+    const sorted = rounds.slice().sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+      return Number(b.id) - Number(a.id);
+    });
+    sorted.forEach(function (r) {
+      const d = r.total - parSumOf(r.scores);
+      const li = document.createElement('li');
+      li.className = 'round';
+
+      // 첫 줄: 날짜 (18홀 미만이면 "· 12홀 기록")
+      const top = document.createElement('div');
+      top.className = 'round-date';
+      top.textContent = dateText(r.date);
+      if (r.holesPlayed < 18) {
+        const sub = document.createElement('span');
+        sub.className = 'sub';
+        sub.textContent = ' · ' + r.holesPlayed + '홀 기록';
+        top.append(sub);
+      }
+      // 둘째 줄: 골프장 · 합계 · 파 대비 + [지우기]
+      const row = document.createElement('div');
+      row.className = 'round-row';
+      const bottom = document.createElement('div');
+      bottom.className = 'round-info round-score';
+      const courseSpan = document.createElement('span');
+      courseSpan.textContent = r.course + ' · ';
+      const totalB = document.createElement('b');
+      totalB.textContent = r.total + '타 ';
+      const diffSpan = document.createElement('b');
+      diffSpan.className = diffClass(d);
+      diffSpan.textContent = d === 0 ? '0 (파)' : diffText(d);
+      bottom.append(courseSpan, totalB, diffSpan);
+
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'del-btn';
+      del.textContent = '지우기';
+      del.addEventListener('click', function () { deleteRound(r.id); });
+
+      row.append(bottom, del);
+      li.append(top, row);
+      ul.append(li);
+    });
+  }
+
+  // [저장] 누르기
+  function saveRound() {
+    let total = 0, played = 0;
+    for (let i = 0; i < 18; i++) {
+      if (scores[i] !== null) { total += scores[i]; played++; }
+    }
+    if (played === 0) {
+      showNotice('한 홀 이상 기록해 주세요', 'err', 3000);
+      return;
+    }
+    const round = {
+      id: String(Date.now()),
+      date: todayKey(),
+      course: course,
+      scores: scores.slice(),
+      total: total,
+      holesPlayed: played
+    };
+    const next = rounds.concat([round]);
+    if (!writeRounds(next)) {
+      showNotice('기록을 저장하지 못했어요. 입력한 내용은 그대로 있어요.', 'err');
+      return;
+    }
+    rounds = next;
+    // 입력칸 비우고 임시 저장도 지우기
+    for (let i = 0; i < 18; i++) { scores[i] = null; showScore(i); }
+    showTotal();
+    try { localStorage.removeItem(DRAFT_KEY); } catch (err) { /* 지우지 못해도 다음 입력 때 덮어씀 */ }
+    showRounds();
+    showNotice('저장했어요! 합계 ' + total + '타', 'ok', 3000);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  // [지우기] 누르기 — 한 번 확인한 뒤 지움
+  function deleteRound(id) {
+    if (!confirm('이 기록을 지울까요?')) return;
+    const next = rounds.filter(function (r) { return r.id !== id; });
+    if (!writeRounds(next)) {
+      showNotice('기록을 지우지 못했어요.', 'err', 4000);
+      return;
+    }
+    rounds = next;
+    showRounds();
+    showNotice('기록을 지웠어요', 'ok', 2500);
+  }
+
+  document.getElementById('saveBtn').addEventListener('click', saveRound);
+
+  // 처음 열 때: 날짜, 지난 기록, 임시 저장한 내용을 화면에 보여 주기
+  document.getElementById('today').textContent = dateText(todayKey());
+  loadRounds();
+  showRounds();
   loadDraft();
   for (let i = 0; i < 18; i++) showScore(i);
   showTotal();
