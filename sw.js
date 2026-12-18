@@ -1,6 +1,6 @@
 // 인터넷이 없어도 앱이 열리도록 파일을 휴대폰에 보관해 두는 도우미
 // 앱 파일을 고치면 아래 이름의 숫자를 올려 주세요. (예: pg-v2)
-const CACHE = 'pg-v1';
+const CACHE = 'pg-v2';
 const FILES = [
   './',
   './index.html',
