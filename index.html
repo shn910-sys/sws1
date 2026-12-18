@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>나의 파크골프 성장기</title>
+<style>
+  /* 기본 바탕 — 햇빛 아래에서도 잘 보이도록 흰 바탕, 진한 글자 */
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: #ffffff;
+    color: #111111;
+    font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+    font-size: 18px;
+    line-height: 1.5;
+  }
+  .wrap { max-width: 480px; margin: 0 auto; padding: 12px 12px 40px; }
+
+  button {
+    font: inherit;
+    min-height: 48px;
+    border-radius: 10px;
+    border: 2px solid #1b5e20;
+    background: #ffffff;
+    color: #1b5e20;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  /* 맨 위: 소리 버튼 */
+  .topbar { display: flex; justify-content: flex-end; }
+  .sound-btn { padding: 0 16px; }
+
+  /* 제목 */
+  h1 { font-size: 28px; line-height: 1.3; margin: 12px 0 16px; color: #1b5e20; text-align: center; }
+  h2 { font-size: 22px; margin: 0 0 12px; }
+
+  .box {
+    border: 2px solid #c8d6c9;
+    border-radius: 14px;
+    padding: 14px;
+    margin-bottom: 18px;
+  }
+
+  /* 날짜와 골프장 */
+  .date { font-size: 22px; font-weight: 700; margin: 0 0 12px; text-align: center; }
+  .course-label { margin: 0 0 8px; font-weight: 700; }
+  .course-btns { display: flex; gap: 12px; }
+  .course-btns button { flex: 1; font-size: 20px; }
+  .course-btns button.on { background: #1b5e20; color: #ffffff; } /* 고른 골프장 */
+
+  /* 18홀 입력칸 */
+  .holes-head, .hole {
+    display: grid;
+    grid-template-columns: 58px 52px 1fr 120px;
+    align-items: center;
+    column-gap: 6px;
+  }
+  .holes-head { font-size: 18px; color: #444444; font-weight: 700; padding: 0 2px 6px; border-bottom: 2px solid #c8d6c9; }
+  .holes-head .c { text-align: center; }
+  .hole { padding: 8px 2px; border-bottom: 1px solid #dddddd; }
+  .hole:last-child { border-bottom: none; }
+  .hole-no { font-weight: 700; font-size: 20px; }
+  .par { text-align: center; color: #333333; }
+  .score { text-align: center; font-size: 26px; font-weight: 800; }
+  .score.empty { color: #8a8a8a; } /* 미기록 홀은 회색 – */
+  .btns { display: flex; gap: 8px; }
+  .btns button { width: 56px; height: 52px; font-size: 28px; line-height: 1; padding: 0; }
+  .half-line { margin: 10px 0 4px; font-weight: 700; color: #1b5e20; }
+
+  /* 결과 */
+  .result-row { display: flex; justify-content: space-between; align-items: baseline; padding: 6px 0; }
+  .result-row .val { font-size: 26px; font-weight: 800; }
+
+  /* 저장 버튼 */
+  .save-btn {
+    display: block; width: 100%; min-height: 60px; margin-bottom: 18px;
+    font-size: 24px; background: #1b5e20; color: #ffffff; border-color: #1b5e20;
+  }
+
+  /* 누적 결과 */
+  .avg-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #dddddd; }
+  .avg-row .val { font-weight: 800; }
+  .empty-msg { margin: 14px 0 0; padding: 14px; background: #f1f6f1; border-radius: 10px; text-align: center; color: #333333; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- 소리 켜기/끄기 (아직 동작 없음) -->
+  <div class="topbar">
+    <button type="button" class="sound-btn">🔊 소리 켜짐</button>
+  </div>
+
+  <!-- 1. 제목 -->
+  <h1>나의 파크골프 성장기</h1>
+
+  <!-- 2. 날짜 + 골프장 선택 -->
+  <section class="box">
+    <p class="date" id="today">&nbsp;</p>
+    <p class="course-label">골프장</p>
+    <div class="course-btns">
+      <button type="button" class="on">삽교</button>
+      <button type="button">기타</button>
+    </div>
+  </section>
+
+  <!-- 3. 18홀 입력칸 -->
+  <section class="box">
+    <h2>홀별 타수</h2>
+    <div class="holes-head">
+      <span>홀</span><span class="c">파</span><span class="c">타수</span><span class="c">빼기 · 더하기</span>
+    </div>
+    <div id="holes"></div>
+  </section>
+
+  <!-- 4. 이번 라운드 결과 -->
+  <section class="box">
+    <h2>이번 라운드</h2>
+    <div class="result-row"><span>합계</span><span class="val">–</span></div>
+    <div class="result-row"><span>파 대비</span><span class="val">–</span></div>
+  </section>
+
+  <!-- 5. 저장 버튼 (아직 동작 없음) -->
+  <button type="button" class="save-btn">저장</button>
+
+  <!-- 6. 누적 결과 -->
+  <section class="box">
+    <h2>누적 결과</h2>
+    <div class="avg-row"><span>오늘 평균</span><span class="val">–</span></div>
+    <div class="avg-row"><span>이번 달 평균</span><span class="val">–</span></div>
+    <div class="avg-row"><span>전체 평균</span><span class="val">–</span></div>
+    <h2 style="margin-top:18px">지난 기록</h2>
+    <p class="empty-msg">첫 기록을 남겨 보세요</p>
+  </section>
+
+</div>
+
+<script>
+  // 홀별 파 — 실제 삽교파크골프장 스코어카드와 다르면 이 숫자만 고치면 됩니다.
+  const PARS = [3,4,3,4,5,3,4,3,4,  3,4,3,4,5,3,4,3,4]; // 전반 33 + 후반 33 = 66
+
+  // 오늘 날짜를 "2026년 12월 18일 (금)"처럼 보여 주기
+  const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
+  const now = new Date();
+  document.getElementById('today').textContent =
+    now.getFullYear() + '년 ' + (now.getMonth() + 1) + '월 ' + now.getDate() + '일 (' + DAYS[now.getDay()] + ')';
+
+  // 18홀 줄 그리기 (버튼은 아직 동작 없음)
+  const holesBox = document.getElementById('holes');
+  let html = '';
+  for (let i = 0; i < 18; i++) {
+    if (i === 0) html += '<p class="half-line">전반 (1~9홀)</p>';
+    if (i === 9) html += '<p class="half-line">후반 (10~18홀)</p>';
+    html +=
+      '<div class="hole">' +
+        '<span class="hole-no">' + (i + 1) + '번</span>' +
+        '<span class="par">파 ' + PARS[i] + '</span>' +
+        '<span class="score empty">–</span>' +
+        '<span class="btns">' +
+          '<button type="button" aria-label="' + (i + 1) + '번 홀 한 타 빼기">−</button>' +
+          '<button type="button" aria-label="' + (i + 1) + '번 홀 한 타 더하기">+</button>' +
+        '</span>' +
+      '</div>';
+  }
+  holesBox.innerHTML = html;
+</script>
+</body>
+</html>
