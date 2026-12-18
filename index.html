@@ -4,6 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>나의 파크골프 성장기</title>
+<!-- 홈 화면에 추가했을 때 앱처럼 보이게 -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1b5e20">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="파크골프">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="application-name" content="파크골프">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <style>
   /* 기본 바탕 — 햇빛 아래에서도 잘 보이도록 흰 바탕, 진한 글자 */
   * { box-sizing: border-box; }
@@ -595,6 +605,11 @@
 
   // 처음 열 때: 날짜, 지난 기록, 임시 저장한 내용을 화면에 보여 주기
   document.getElementById('today').textContent = dateText(todayKey());
+  // 인터넷이 없어도 열리도록 도우미 등록 (안 되는 휴대폰이면 그냥 넘어감)
+  if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
+    navigator.serviceWorker.register('sw.js').catch(function () {});
+  }
+
   loadSound();
   showSound();
   loadRounds();
