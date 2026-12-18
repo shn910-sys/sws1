@@ -64,9 +64,11 @@
 
   /* 18홀 입력칸 */
   .holes-box { padding: 10px 8px; }
-  .halves { display: flex; gap: 8px; } /* 전반(왼쪽) · 후반(오른쪽) 나란히 */
+  .halves { display: flex; gap: 8px; } /* 적색(왼쪽) · 청색(오른쪽) 나란히 */
   .half { flex: 1; min-width: 0; }
-  .half-line { margin: 0 0 6px; font-weight: 700; color: #1b5e20; text-align: center; }
+  .half-line { margin: 0 0 6px; font-weight: 800; font-size: 20px; text-align: center; }
+  .half-line.red  { color: #c41c1c; } /* 적색 코스 */
+  .half-line.blue { color: #0b47b8; } /* 청색 코스 */
   .hole { border: 1px solid #d6d6d6; border-radius: 10px; padding: 6px 4px; margin-bottom: 6px; }
   .hole-top { display: flex; justify-content: space-between; align-items: baseline; padding: 0 2px; }
   .hole-no { font-weight: 800; font-size: 20px; }
@@ -152,8 +154,8 @@
   <section class="box holes-box">
     <h2>홀별 타수</h2>
     <div class="halves">
-      <div class="half"><p class="half-line">전반 1~9홀</p><div id="front"></div></div>
-      <div class="half"><p class="half-line">후반 10~18홀</p><div id="back"></div></div>
+      <div class="half"><p class="half-line red">적색 1~9홀</p><div id="front"></div></div>
+      <div class="half"><p class="half-line blue">청색 1~9홀</p><div id="back"></div></div>
     </div>
   </section>
 
@@ -182,7 +184,7 @@
 
 <script>
   // 홀별 파 — 삽교파크골프장 기본 타수 (바뀌면 이 숫자만 고치면 됩니다)
-  const PARS = [3,4,3,5,4,3,4,3,4,  4,4,3,4,3,5,3,4,3]; // 전반 33 + 후반 33 = 66
+  const PARS = [3,4,3,5,4,3,4,3,4,  4,4,3,4,3,5,3,4,3]; // 적색 33 + 청색 33 = 66
 
   // 오늘 날짜를 "2026년 12월 18일 (금)"처럼 보여 주기
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
