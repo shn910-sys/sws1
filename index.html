@@ -61,6 +61,17 @@
   .course-btns { display: flex; gap: 12px; }
   .course-btns button { flex: 1; font-size: 20px; }
   .course-btns button.on { background: #1b5e20; color: #ffffff; } /* 고른 골프장 */
+  /* 기타 골프장 기본 타수 바꾸기 */
+  .other-par { margin-top: 14px; padding-top: 12px; border-top: 1px dashed #b9c9ba; }
+  .other-par[hidden], .par-editor[hidden] { display: none; }
+  .other-par p { margin: 0 0 10px; }
+  .wide-btn { display: block; width: 100%; }
+  .par-editor { margin-top: 12px; }
+  .pe-grid { display: flex; gap: 8px; }
+  .pe-col { flex: 1; min-width: 0; }
+  .pe-val { flex: 1; text-align: center; font-size: 26px; font-weight: 800; }
+  .pe-actions { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+  .done-btn { background: #1b5e20; color: #ffffff; }
 
   /* 18홀 입력칸 */
   .holes-box { padding: 10px 8px; }
@@ -148,6 +159,22 @@
       <button type="button" data-course="삽교" class="on" aria-pressed="true">삽교</button>
       <button type="button" data-course="기타" aria-pressed="false">기타</button>
     </div>
+
+    <!-- 기타 골프장을 골랐을 때만 보임 -->
+    <div class="other-par" id="otherPar" hidden>
+      <p>기타 골프장 기본 타수: 합계 <b id="otherParSum">66</b>타</p>
+      <button type="button" class="wide-btn" id="editParBtn">기본 타수 바꾸기</button>
+      <div class="par-editor" id="parEditor" hidden>
+        <div class="pe-grid">
+          <div class="pe-col"><p class="half-line red">적색 1~9홀</p><div id="peFront"></div></div>
+          <div class="pe-col"><p class="half-line blue">청색 1~9홀</p><div id="peBack"></div></div>
+        </div>
+        <div class="pe-actions">
+          <button type="button" class="wide-btn" id="resetParBtn">삽교와 같게 되돌리기</button>
+          <button type="button" class="wide-btn done-btn" id="doneParBtn">다 했어요</button>
+        </div>
+      </div>
+    </div>
   </section>
 
   <!-- 3. 18홀 입력칸 -->
@@ -185,6 +212,8 @@
 <script>
   // 홀별 파 — 삽교파크골프장 기본 타수 (바뀌면 이 숫자만 고치면 됩니다)
   const PARS = [3,4,3,5,4,3,4,3,4,  4,4,3,4,3,5,3,4,3]; // 적색 33 + 청색 33 = 66
+  const PAR_MIN = 2, PAR_MAX = 6;   // 기타 골프장 기본 타수로 고를 수 있는 범위
+  let otherPars = PARS.slice();     // 기타 골프장 기본 타수 (처음엔 삽교와 같음)
 
   // 오늘 날짜를 "2026년 12월 18일 (금)"처럼 보여 주기
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -204,7 +233,7 @@
     return '<div class="hole">' +
         '<div class="hole-top">' +
           '<span class="hole-no">' + no + '번</span>' +
-          '<span class="par">파 ' + PARS[i] + '</span>' +
+          '<span class="par" id="par' + i + '">파 ' + PARS[i] + '</span>' +
         '</div>' +
         '<div class="hole-bottom">' +
           '<button type="button" data-hole="' + i + '" data-step="-1" aria-label="' + name + ' 한 타 빼기">−</button>' +
@@ -229,6 +258,19 @@
   const DRAFT_KEY = 'pg_draft';   // 입력 중인 내용 (임시 저장)
   const ROUNDS_KEY = 'pg_rounds'; // 저장한 라운드 목록
   const SOUND_KEY = 'pg_sound';   // 소리 켜기/끄기 ("on" / "off")
+  const OTHER_PARS_KEY = 'pg_pars_other'; // 기타 골프장 기본 타수
+
+  // 지금 고른 골프장의 기본 타수
+  function curPars() {
+    return course === '기타' ? otherPars : PARS;
+  }
+
+  // 18칸이 모두 2~6 사이 숫자인지
+  function validPars(list) {
+    return Array.isArray(list) && list.length === 18 && list.every(function (v) {
+      return Number.isInteger(v) && v >= PAR_MIN && v <= PAR_MAX;
+    });
+  }
 
   // 오늘 날짜를 "2026-12-18" 모양으로
   function todayKey() {
@@ -265,7 +307,7 @@
       el.textContent = '–';
       el.classList.add('empty');
     } else {
-      const d = scores[i] - PARS[i];
+      const d = scores[i] - curPars()[i];
       el.innerHTML = scores[i] + '<span class="diff">' + diffText(d) + '</span>';
       el.classList.add(diffClass(d));
     }
@@ -277,7 +319,7 @@
     for (let i = 0; i < 18; i++) {
       if (scores[i] !== null) {
         total += scores[i];
-        parSum += PARS[i];
+        parSum += curPars()[i];
         played++;
       }
     }
@@ -299,7 +341,7 @@
   function changeScore(i, step) {
     const cur = scores[i];
     if (step > 0) {
-      if (cur === null) scores[i] = PARS[i];          // 처음 [+] → 파 숫자부터
+      if (cur === null) scores[i] = curPars()[i];     // 처음 [+] → 파 숫자부터
       else if (cur < MAX_SCORE) scores[i] = cur + 1;  // 10타에서는 그대로
     } else {
       if (cur === null) return;                       // 빈칸에서 [−] → 그대로
@@ -351,6 +393,7 @@
       b.classList.toggle('on', on);
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
+    showOtherPar();
   }
 
   document.querySelector('.course-btns').addEventListener('click', function (e) {
@@ -358,7 +401,103 @@
     if (!btn) return;
     course = btn.dataset.course;
     showCourse();
+    showHoles();
     saveDraft();
+  });
+
+  // 홀 칸의 "파 ○"와 타수 색, 합계를 지금 골프장 기준으로 다시 그리기
+  function showHoles() {
+    const pars = curPars();
+    for (let i = 0; i < 18; i++) {
+      document.getElementById('par' + i).textContent = '파 ' + pars[i];
+      showScore(i);
+    }
+    showTotal();
+  }
+
+  // ── 기타 골프장 기본 타수 ──
+  function loadOtherPars() {
+    try {
+      const text = localStorage.getItem(OTHER_PARS_KEY);
+      if (text) {
+        const list = JSON.parse(text);
+        if (validPars(list)) otherPars = list;
+      }
+    } catch (err) {
+      showNotice('기타 골프장 기본 타수를 불러오지 못했어요.', 'err', 4000);
+    }
+  }
+
+  function saveOtherPars() {
+    try {
+      localStorage.setItem(OTHER_PARS_KEY, JSON.stringify(otherPars));
+    } catch (err) {
+      showNotice('기본 타수를 저장하지 못했어요.', 'err', 4000);
+    }
+  }
+
+  // 바꾸기 칸 그리기 (적색 왼쪽, 청색 오른쪽)
+  function peHtml(i) {
+    const no = (i % 9) + 1;
+    const name = (i < 9 ? '적색 ' : '청색 ') + no + '번 홀 기본 타수';
+    return '<div class="hole">' +
+        '<div class="hole-top"><span class="hole-no">' + no + '번</span></div>' +
+        '<div class="hole-bottom">' +
+          '<button type="button" data-pe="' + i + '" data-step="-1" aria-label="' + name + ' 줄이기">−</button>' +
+          '<span class="pe-val" id="pe' + i + '"></span>' +
+          '<button type="button" data-pe="' + i + '" data-step="1" aria-label="' + name + ' 늘리기">+</button>' +
+        '</div>' +
+      '</div>';
+  }
+  (function () {
+    let f = '', b = '';
+    for (let i = 0; i < 9; i++) f += peHtml(i);
+    for (let i = 9; i < 18; i++) b += peHtml(i);
+    document.getElementById('peFront').innerHTML = f;
+    document.getElementById('peBack').innerHTML = b;
+  })();
+
+  // 기타 골프장 칸 보여 주기
+  function showOtherPar() {
+    document.getElementById('otherPar').hidden = course !== '기타';
+    let sum = 0;
+    for (let i = 0; i < 18; i++) {
+      sum += otherPars[i];
+      document.getElementById('pe' + i).textContent = otherPars[i];
+    }
+    document.getElementById('otherParSum').textContent = sum;
+  }
+
+  // 바꾼 기본 타수를 저장하고 화면 전체에 반영
+  function otherParsChanged() {
+    saveOtherPars();
+    showOtherPar();
+    showHoles();
+  }
+
+  document.getElementById('editParBtn').addEventListener('click', function () {
+    const ed = document.getElementById('parEditor');
+    ed.hidden = !ed.hidden;
+    this.textContent = ed.hidden ? '기본 타수 바꾸기' : '바꾸기 닫기';
+  });
+  document.getElementById('doneParBtn').addEventListener('click', function () {
+    document.getElementById('parEditor').hidden = true;
+    document.getElementById('editParBtn').textContent = '기본 타수 바꾸기';
+    showNotice('기타 골프장 기본 타수를 저장했어요', 'ok', 2500);
+  });
+  document.getElementById('resetParBtn').addEventListener('click', function () {
+    if (!confirm('기타 골프장 기본 타수를 삽교와 같게 되돌릴까요?')) return;
+    otherPars = PARS.slice();
+    otherParsChanged();
+  });
+  document.getElementById('parEditor').addEventListener('click', function (e) {
+    const btn = e.target.closest('button[data-pe]');
+    if (!btn) return;
+    const i = Number(btn.dataset.pe);
+    const v = otherPars[i] + Number(btn.dataset.step);
+    if (v < PAR_MIN || v > PAR_MAX) return;
+    otherPars[i] = v;
+    otherParsChanged();
   });
 
   document.querySelector('.halves').addEventListener('click', function (e) {
@@ -394,10 +533,15 @@
     }
   }
 
+  // 저장한 라운드의 기본 타수 — 저장할 때 함께 적어 둔 것, 없으면(예전 기록) 삽교
+  function roundPars(r) {
+    return validPars(r.pars) ? r.pars : PARS;
+  }
+
   // 기록한 홀들의 파 합계
-  function parSumOf(sc) {
+  function parSumOf(sc, pars) {
     let sum = 0;
-    for (let i = 0; i < 18; i++) if (sc[i] !== null && sc[i] !== undefined) sum += PARS[i];
+    for (let i = 0; i < 18; i++) if (sc[i] !== null && sc[i] !== undefined) sum += pars[i];
     return sum;
   }
 
@@ -453,7 +597,7 @@
       return Number(b.id) - Number(a.id);
     });
     sorted.forEach(function (r) {
-      const d = r.total - parSumOf(r.scores);
+      const d = r.total - parSumOf(r.scores, roundPars(r));
       const li = document.createElement('li');
       li.className = 'round';
 
@@ -508,10 +652,11 @@
       date: todayKey(),
       course: course,
       scores: scores.slice(),
+      pars: curPars().slice(),   // 이 라운드의 기본 타수 (나중에 기타 타수를 바꿔도 그대로)
       total: total,
       holesPlayed: played
     };
-    const parSum = parSumOf(round.scores);
+    const parSum = parSumOf(round.scores, round.pars);
     const next = rounds.concat([round]);
     if (!writeRounds(next)) {
       showNotice('기록을 저장하지 못했어요. 입력한 내용은 그대로 있어요.', 'err');
@@ -617,12 +762,12 @@
 
   loadSound();
   showSound();
+  loadOtherPars();
   loadRounds();
   showRounds();
   loadDraft();
-  for (let i = 0; i < 18; i++) showScore(i);
-  showTotal();
   showCourse();
+  showHoles();
 </script>
 </body>
 </html>
