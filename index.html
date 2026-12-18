@@ -196,17 +196,20 @@
     return d.getFullYear() + '년 ' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일 (' + DAYS[d.getDay()] + ')';
   }
 
-  // 18홀 칸 그리기 — 1~9홀은 왼쪽, 10~18홀은 오른쪽
+  // 18홀 칸 그리기 — 적색 1~9홀은 왼쪽, 청색 1~9홀은 오른쪽
   function holeHtml(i) {
+    // 화면에 보일 홀 번호 — 적색·청색 모두 1~9번
+    const no = (i % 9) + 1;
+    const name = (i < 9 ? '적색 ' : '청색 ') + no + '번 홀';
     return '<div class="hole">' +
         '<div class="hole-top">' +
-          '<span class="hole-no">' + (i + 1) + '번</span>' +
+          '<span class="hole-no">' + no + '번</span>' +
           '<span class="par">파 ' + PARS[i] + '</span>' +
         '</div>' +
         '<div class="hole-bottom">' +
-          '<button type="button" data-hole="' + i + '" data-step="-1" aria-label="' + (i + 1) + '번 홀 한 타 빼기">−</button>' +
+          '<button type="button" data-hole="' + i + '" data-step="-1" aria-label="' + name + ' 한 타 빼기">−</button>' +
           '<span class="score empty" id="score' + i + '" aria-live="polite">–</span>' +
-          '<button type="button" data-hole="' + i + '" data-step="1" aria-label="' + (i + 1) + '번 홀 한 타 더하기">+</button>' +
+          '<button type="button" data-hole="' + i + '" data-step="1" aria-label="' + name + ' 한 타 더하기">+</button>' +
         '</div>' +
         '<div class="hole-avg" id="holeAvg' + i + '" hidden></div>' +
       '</div>';
