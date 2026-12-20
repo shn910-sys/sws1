@@ -1,1187 +1,681 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>나의 파크골프 성장기</title>
-<!-- 홈 화면에 추가했을 때 앱처럼 보이게 -->
-<link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#1b5e20">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="파크골프">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="application-name" content="파크골프">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-<style>
-  /* 기본 바탕 — 햇빛 아래에서도 잘 보이도록 흰 바탕, 진한 글자 */
-  * { box-sizing: border-box; }
-  html { -webkit-text-size-adjust: 100%; }
-  body {
-    margin: 0;
-    background: #ffffff;
-    color: #111111;
-    font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
-    font-size: 18px;
-    line-height: 1.5;
-  }
-  .wrap { max-width: 480px; margin: 0 auto; padding: 12px 12px 40px; }
-
-  button {
-    font: inherit;
-    min-height: 48px;
-    border-radius: 10px;
-    border: 2px solid #1b5e20;
-    background: #ffffff;
-    color: #1b5e20;
-    font-weight: 700;
-    cursor: pointer;
-    touch-action: manipulation; /* 빠르게 두 번 눌러도 화면이 커지지 않게 */
-  }
-
-  /* 맨 위: 소리 버튼 */
-  .topbar { display: flex; justify-content: flex-end; }
-  .sound-btn { padding: 0 16px; }
-
-  /* 제목 */
-  h1 { font-size: 28px; line-height: 1.3; margin: 12px 0 16px; color: #1b5e20; text-align: center; }
-  h2 { font-size: 22px; margin: 0 0 12px; }
-
-  .box {
-    border: 2px solid #c8d6c9;
-    border-radius: 14px;
-    padding: 14px;
-    margin-bottom: 18px;
-  }
-
-  /* 날짜와 골프장 */
-  .date { font-size: 22px; font-weight: 700; margin: 0 0 12px; text-align: center; }
-  .course-label { margin: 0 0 8px; font-weight: 700; }
-  .course-btns { display: flex; gap: 12px; }
-  .course-btns button { flex: 1; font-size: 20px; }
-  .course-btns button.on { background: #1b5e20; color: #ffffff; } /* 고른 골프장 */
-  /* 기타 골프장 기본 타수 바꾸기 */
-  .other-par { margin-top: 14px; padding-top: 12px; border-top: 1px dashed #b9c9ba; }
-  .other-par[hidden], .par-editor[hidden] { display: none; }
-  .other-par p { margin: 0 0 10px; }
-  .wide-btn { display: block; width: 100%; }
-  .par-editor { margin-top: 12px; }
-  .pe-grid { display: flex; gap: 8px; }
-  .pe-col { flex: 1; min-width: 0; }
-  .pe-val { flex: 1; text-align: center; font-size: 26px; font-weight: 800; }
-  .pe-actions { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
-  .done-btn { background: #1b5e20; color: #ffffff; }
-
-  /* 18홀 입력칸 */
-  .holes-box { padding: 10px 8px; }
-  .halves { display: flex; gap: 8px; } /* 적색(왼쪽) · 청색(오른쪽) 나란히 */
-  .half { flex: 1; min-width: 0; }
-  .half-line { margin: 0 0 6px; font-weight: 800; font-size: 20px; text-align: center; }
-  .half-line.red  { color: #c41c1c; } /* 적색 코스 */
-  .half-line.blue { color: #0b47b8; } /* 청색 코스 */
-  .hole { border: 1px solid #d6d6d6; border-radius: 10px; padding: 6px 4px; margin-bottom: 6px; }
-  .hole-top { display: flex; justify-content: space-between; align-items: baseline; padding: 0 2px; }
-  .hole-no { font-weight: 800; font-size: 20px; }
-  .par { color: #333333; }
-  .hole-bottom { display: flex; align-items: center; gap: 4px; margin-top: 2px; }
-  .hole-bottom button { width: 48px; height: 48px; flex: none; font-size: 26px; line-height: 1; padding: 0; }
-  .score { flex: 1; min-width: 0; text-align: center; font-size: 26px; font-weight: 800; line-height: 1; }
-  .score .diff { display: block; font-size: 18px; font-weight: 700; margin-top: 3px; } /* 숫자 아래 "−1", "파", "+2" */
-  .score.empty { color: #8a8a8a; } /* 미기록 홀은 회색 – */
-  /* 파와 비교한 색 — 적으면 파랑, 같으면 검정, 많으면 빨강 */
-  .under { color: #0b47b8; }
-  .even  { color: #111111; }
-  .over  { color: #c41c1c; }
-
-  /* 화면 위쪽 안내 문구 */
-  .notice {
-    position: fixed; top: 8px; left: 50%; transform: translateX(-50%);
-    width: calc(100% - 24px); max-width: 456px; z-index: 10;
-    padding: 14px 16px; border-radius: 12px; font-weight: 700; text-align: center;
-    box-shadow: 0 4px 14px rgba(0,0,0,0.25);
-  }
-  .notice[hidden] { display: none; }
-  .notice.ok  { background: #1b5e20; color: #ffffff; }
-  .notice.err { background: #b71c1c; color: #ffffff; }
-
-  /* 함께 치는 인원 */
-  .mode-label { margin: 16px 0 8px; font-weight: 700; }
-  .mode-btns { display: flex; gap: 8px; }
-  .mode-btns button { flex: 1; min-width: 0; padding: 0; font-size: 20px; }
-  .mode-btns button.on { background: #1b5e20; color: #ffffff; }
-  .names { margin-top: 12px; }
-  .names[hidden] { display: none; }
-  .name-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-  .name-row span { flex: none; width: 44px; font-weight: 700; }
-  .names-line { margin: 0 0 10px; font-weight: 700; }
-  .name-row input {
-    flex: 1; min-width: 0; height: 48px; font: inherit; padding: 0 12px;
-    border: 2px solid #8aa58c; border-radius: 10px; color: #111111; background: #ffffff;
-  }
-
-  /* 한 홀씩 입력 (2~4인) */
-  .multi[hidden], .holes-box[hidden], .round-box[hidden] { display: none; }
-  .mh-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 10px; margin-bottom: 10px; }
-  .mh-title { font-size: 28px; font-weight: 800; }
-  .mh-title.red { color: #c41c1c; }
-  .mh-title.blue { color: #0b47b8; }
-  .mh-par { font-size: 22px; font-weight: 700; }
-  .mh-step { width: 100%; color: #444444; }
-  .mp { border: 1px solid #d6d6d6; border-radius: 12px; padding: 8px 10px; margin-bottom: 10px; }
-  .mp-top { display: flex; justify-content: space-between; gap: 8px; }
-  .mp-name { font-weight: 800; font-size: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .mp-sum { flex: none; color: #333333; }
-  .mp-bottom { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
-  .mp-bottom button { width: 76px; height: 56px; flex: none; font-size: 30px; line-height: 1; padding: 0; }
-  .mh-nav { display: flex; gap: 10px; margin-top: 4px; }
-  .mh-nav button { flex: 1; min-height: 56px; }
-  .mh-nav .next { background: #1b5e20; color: #ffffff; }
-  .mh-nav button[hidden] { display: none; }
-  /* 18홀 결과표 */
-  .result-title { font-size: 24px; font-weight: 800; margin: 0 0 10px; color: #1b5e20; }
-  .rt { width: 100%; border-collapse: collapse; table-layout: fixed; }
-  .rt th, .rt td { padding: 8px 2px; border-bottom: 1px solid #dddddd; text-align: center; }
-  .rt th { color: #444444; }
-  .rt th { white-space: nowrap; }
-  .rt th:first-child, .rt td:first-child { text-align: left; width: 28%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .rt th:nth-child(2), .rt th:nth-child(3) { width: 16%; }
-  .rt th:nth-child(4) { width: 17%; }
-  .rt th:nth-child(5) { width: 23%; }
-  .rt td:nth-child(5) { font-weight: 800; }
-  .save-hint { margin: 12px 0 4px; text-align: center; font-weight: 700; color: #1b5e20; }
-  .rt td.sum { font-weight: 800; font-size: 22px; }
-  .rt .holes { display: block; color: #444444; font-weight: 400; }
-  .round-with { margin-top: 4px; color: #333333; }
-
-  /* 결과 */
-  .result-row { display: flex; justify-content: space-between; align-items: baseline; padding: 6px 0; }
-  .result-row .val { font-size: 26px; font-weight: 800; }
-
-  /* 저장 버튼 */
-  .save-btn {
-    display: block; width: 100%; min-height: 60px; margin-bottom: 18px;
-    font-size: 24px; background: #1b5e20; color: #ffffff; border-color: #1b5e20;
-  }
-
-  /* 누적 결과 */
-  .avg-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #dddddd; }
-  .avg-row .val { font-weight: 800; }
-  .avg-row small { font-size: 18px; color: #444444; } /* "(18홀)" 안내 */
-  /* 홀 칸 아래 "삽교 평균 3.4" */
-  .hole-avg { text-align: center; color: #3d3d3d; margin-top: 2px; white-space: nowrap; letter-spacing: -0.3px; }
-  .hole-avg[hidden] { display: none; }
-  /* 지난 기록 목록 */
-  .rounds { list-style: none; margin: 0; padding: 0; }
-  .round { padding: 12px 0; border-bottom: 1px solid #dddddd; }
-  .round-row { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
-  .round:last-child { border-bottom: none; }
-  .round-info { flex: 1; min-width: 0; }
-  .round-date { font-weight: 700; }
-  .round-score { margin-top: 2px; }
-  .round-score b { font-size: 22px; }
-  .round-date .sub { color: #444444; font-weight: 400; white-space: nowrap; } /* "12홀 기록" */
-  .del-btn { flex: none; padding: 0 14px; border-color: #b71c1c; color: #b71c1c; }
-
-  .empty-msg { margin: 14px 0 0; padding: 14px; background: #f1f6f1; border-radius: 10px; text-align: center; color: #333333; }
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>파크골프 스코어 카드</title>
+  <!-- 홈 화면에 추가했을 때 앱처럼 보이게 -->
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#065f46" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="파크골프" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <!-- 디자인(인터넷 없이도 보이도록 파일 안에 넣음) -->
+  <style>*,:after,:before{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgba(59,130,246,.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgba(59,130,246,.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/*! tailwindcss v3.4.19 | MIT License | https://tailwindcss.com*/*,:after,:before{box-sizing:border-box;border:0 solid #e5e7eb}:after,:before{--tw-content:""}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;-o-tab-size:4;tab-size:4;font-family:ui-sans-serif,system-ui,sans-serif,Apple Color Emoji,Segoe UI Emoji,Segoe UI Symbol,Noto Color Emoji;font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,Liberation Mono,Courier New,monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0}fieldset,legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::-moz-placeholder,textarea::-moz-placeholder{opacity:1;color:#9ca3af}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.container{width:100%}@media (min-width:640px){.container{max-width:640px}}@media (min-width:768px){.container{max-width:768px}}@media (min-width:1024px){.container{max-width:1024px}}@media (min-width:1280px){.container{max-width:1280px}}@media (min-width:1536px){.container{max-width:1536px}}.sticky{position:sticky}.mx-auto{margin-left:auto;margin-right:auto}.mb-2\.5{margin-bottom:.625rem}.mb-3{margin-bottom:.75rem}.mb-5{margin-bottom:1.25rem}.mr-1{margin-right:.25rem}.mt-2{margin-top:.5rem}.mt-3{margin-top:.75rem}.block{display:block}.inline-block{display:inline-block}.flex{display:flex}.table{display:table}.grid{display:grid}.hidden{display:none}.h-7{height:1.75rem}.h-9{height:2.25rem}.w-10{width:2.5rem}.w-7{width:1.75rem}.w-8{width:2rem}.w-9{width:2.25rem}.w-\[44px\]{width:44px}.w-\[52px\]{width:52px}.w-full{width:100%}.min-w-0{min-width:0}.min-w-\[44px\]{min-width:44px}.min-w-\[52px\]{min-width:52px}.min-w-\[74px\]{min-width:74px}.max-w-2xl{max-width:42rem}.shrink-0{flex-shrink:0}.border-collapse{border-collapse:collapse}.cursor-pointer{cursor:pointer}.grid-cols-1{grid-template-columns:repeat(1,minmax(0,1fr))}.grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}.grid-cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}.items-center{align-items:center}.justify-center{justify-content:center}.justify-between{justify-content:space-between}.gap-1\.5{gap:.375rem}.gap-2{gap:.5rem}.space-y-2>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.5rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.5rem*var(--tw-space-y-reverse))}.space-y-2\.5>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.625rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.625rem*var(--tw-space-y-reverse))}.space-y-3>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.75rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.75rem*var(--tw-space-y-reverse))}.overflow-hidden{overflow:hidden}.overflow-x-auto{overflow-x:auto}.whitespace-nowrap{white-space:nowrap}.break-keep{word-break:keep-all}.rounded{border-radius:.25rem}.rounded-2xl{border-radius:1rem}.rounded-full{border-radius:9999px}.rounded-lg{border-radius:.5rem}.rounded-md{border-radius:.375rem}.rounded-xl{border-radius:.75rem}.border{border-width:1px}.border-l{border-left-width:1px}.border-t{border-top-width:1px}.border-emerald-100{--tw-border-opacity:1;border-color:rgb(209 250 229/var(--tw-border-opacity,1))}.border-emerald-200\/40{border-color:rgba(167,243,208,.4)}.border-emerald-500\/40{border-color:rgba(16,185,129,.4)}.border-emerald-600\/40{border-color:rgba(5,150,105,.4)}.border-emerald-700\/40{border-color:rgba(4,120,87,.4)}.border-emerald-800{--tw-border-opacity:1;border-color:rgb(6 95 70/var(--tw-border-opacity,1))}.border-gray-200{--tw-border-opacity:1;border-color:rgb(229 231 235/var(--tw-border-opacity,1))}.border-gray-200\/80{border-color:rgba(229,231,235,.8)}.border-gray-300{--tw-border-opacity:1;border-color:rgb(209 213 219/var(--tw-border-opacity,1))}.border-rose-200{--tw-border-opacity:1;border-color:rgb(254 205 211/var(--tw-border-opacity,1))}.border-rose-600{--tw-border-opacity:1;border-color:rgb(225 29 72/var(--tw-border-opacity,1))}.border-sky-200{--tw-border-opacity:1;border-color:rgb(186 230 253/var(--tw-border-opacity,1))}.border-sky-600{--tw-border-opacity:1;border-color:rgb(2 132 199/var(--tw-border-opacity,1))}.bg-amber-400{--tw-bg-opacity:1;background-color:rgb(251 191 36/var(--tw-bg-opacity,1))}.bg-amber-50{--tw-bg-opacity:1;background-color:rgb(255 251 235/var(--tw-bg-opacity,1))}.bg-emerald-50{--tw-bg-opacity:1;background-color:rgb(236 253 245/var(--tw-bg-opacity,1))}.bg-emerald-700{--tw-bg-opacity:1;background-color:rgb(4 120 87/var(--tw-bg-opacity,1))}.bg-emerald-800{--tw-bg-opacity:1;background-color:rgb(6 95 70/var(--tw-bg-opacity,1))}.bg-emerald-900{--tw-bg-opacity:1;background-color:rgb(6 78 59/var(--tw-bg-opacity,1))}.bg-emerald-950{--tw-bg-opacity:1;background-color:rgb(2 44 34/var(--tw-bg-opacity,1))}.bg-emerald-950\/70{background-color:rgba(2,44,34,.7)}.bg-gray-100{--tw-bg-opacity:1;background-color:rgb(243 244 246/var(--tw-bg-opacity,1))}.bg-gray-50{--tw-bg-opacity:1;background-color:rgb(249 250 251/var(--tw-bg-opacity,1))}.bg-gray-50\/70{background-color:rgba(249,250,251,.7)}.bg-indigo-600{--tw-bg-opacity:1;background-color:rgb(79 70 229/var(--tw-bg-opacity,1))}.bg-rose-100{--tw-bg-opacity:1;background-color:rgb(255 228 230/var(--tw-bg-opacity,1))}.bg-rose-50{--tw-bg-opacity:1;background-color:rgb(255 241 242/var(--tw-bg-opacity,1))}.bg-rose-600{--tw-bg-opacity:1;background-color:rgb(225 29 72/var(--tw-bg-opacity,1))}.bg-sky-100{--tw-bg-opacity:1;background-color:rgb(224 242 254/var(--tw-bg-opacity,1))}.bg-sky-50{--tw-bg-opacity:1;background-color:rgb(240 249 255/var(--tw-bg-opacity,1))}.bg-sky-600{--tw-bg-opacity:1;background-color:rgb(2 132 199/var(--tw-bg-opacity,1))}.bg-transparent{background-color:transparent}.bg-white{--tw-bg-opacity:1;background-color:rgb(255 255 255/var(--tw-bg-opacity,1))}.p-3{padding:.75rem}.p-3\.5{padding:.875rem}.p-4{padding:1rem}.px-1{padding-left:.25rem;padding-right:.25rem}.px-1\.5{padding-left:.375rem;padding-right:.375rem}.px-2{padding-left:.5rem;padding-right:.5rem}.px-2\.5{padding-left:.625rem;padding-right:.625rem}.px-3{padding-left:.75rem;padding-right:.75rem}.px-4{padding-left:1rem;padding-right:1rem}.py-0\.5{padding-top:.125rem;padding-bottom:.125rem}.py-1{padding-top:.25rem;padding-bottom:.25rem}.py-1\.5{padding-top:.375rem;padding-bottom:.375rem}.py-2{padding-top:.5rem;padding-bottom:.5rem}.py-2\.5{padding-top:.625rem;padding-bottom:.625rem}.py-3\.5{padding-top:.875rem;padding-bottom:.875rem}.pb-12{padding-bottom:3rem}.pt-2{padding-top:.5rem}.pt-4{padding-top:1rem}.text-center{text-align:center}.text-base{font-size:1rem;line-height:1.5rem}.text-lg{font-size:1.125rem;line-height:1.75rem}.text-sm{font-size:.875rem;line-height:1.25rem}.text-xl{font-size:1.25rem;line-height:1.75rem}.text-xs{font-size:.75rem;line-height:1rem}.font-black{font-weight:900}.font-bold{font-weight:700}.font-extrabold{font-weight:800}.font-semibold{font-weight:600}.tracking-tight{letter-spacing:-.025em}.text-amber-950{--tw-text-opacity:1;color:rgb(69 26 3/var(--tw-text-opacity,1))}.text-emerald-100{--tw-text-opacity:1;color:rgb(209 250 229/var(--tw-text-opacity,1))}.text-emerald-700{--tw-text-opacity:1;color:rgb(4 120 87/var(--tw-text-opacity,1))}.text-emerald-800{--tw-text-opacity:1;color:rgb(6 95 70/var(--tw-text-opacity,1))}.text-emerald-950{--tw-text-opacity:1;color:rgb(2 44 34/var(--tw-text-opacity,1))}.text-gray-300{--tw-text-opacity:1;color:rgb(209 213 219/var(--tw-text-opacity,1))}.text-gray-500{--tw-text-opacity:1;color:rgb(107 114 128/var(--tw-text-opacity,1))}.text-gray-600{--tw-text-opacity:1;color:rgb(75 85 99/var(--tw-text-opacity,1))}.text-gray-700{--tw-text-opacity:1;color:rgb(55 65 81/var(--tw-text-opacity,1))}.text-gray-800{--tw-text-opacity:1;color:rgb(31 41 55/var(--tw-text-opacity,1))}.text-gray-900{--tw-text-opacity:1;color:rgb(17 24 39/var(--tw-text-opacity,1))}.text-rose-700{--tw-text-opacity:1;color:rgb(190 18 60/var(--tw-text-opacity,1))}.text-rose-800{--tw-text-opacity:1;color:rgb(159 18 57/var(--tw-text-opacity,1))}.text-sky-700{--tw-text-opacity:1;color:rgb(3 105 161/var(--tw-text-opacity,1))}.text-sky-800{--tw-text-opacity:1;color:rgb(7 89 133/var(--tw-text-opacity,1))}.text-white{--tw-text-opacity:1;color:rgb(255 255 255/var(--tw-text-opacity,1))}.shadow-md{--tw-shadow:0 4px 6px -1px rgba(0,0,0,.1),0 2px 4px -2px rgba(0,0,0,.1);--tw-shadow-colored:0 4px 6px -1px var(--tw-shadow-color),0 2px 4px -2px var(--tw-shadow-color)}.shadow-md,.shadow-sm{box-shadow:var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),var(--tw-shadow)}.shadow-sm{--tw-shadow:0 1px 2px 0 rgba(0,0,0,.05);--tw-shadow-colored:0 1px 2px 0 var(--tw-shadow-color)}.filter{filter:var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)}.transition{transition-property:color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,-webkit-backdrop-filter;transition-property:color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter;transition-property:color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter,-webkit-backdrop-filter;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s}.hover\:bg-emerald-600:hover{--tw-bg-opacity:1;background-color:rgb(5 150 105/var(--tw-bg-opacity,1))}.hover\:bg-emerald-800:hover{--tw-bg-opacity:1;background-color:rgb(6 95 70/var(--tw-bg-opacity,1))}.hover\:bg-emerald-900:hover{--tw-bg-opacity:1;background-color:rgb(6 78 59/var(--tw-bg-opacity,1))}.hover\:bg-gray-100:hover{--tw-bg-opacity:1;background-color:rgb(243 244 246/var(--tw-bg-opacity,1))}.hover\:bg-gray-200:hover{--tw-bg-opacity:1;background-color:rgb(229 231 235/var(--tw-bg-opacity,1))}.focus\:outline-none:focus{outline:2px solid transparent;outline-offset:2px}.active\:scale-\[0\.99\]:active{--tw-scale-x:0.99;--tw-scale-y:0.99;transform:translate(var(--tw-translate-x),var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.active\:bg-emerald-800:active{--tw-bg-opacity:1;background-color:rgb(6 95 70/var(--tw-bg-opacity,1))}.active\:bg-gray-200:active{--tw-bg-opacity:1;background-color:rgb(229 231 235/var(--tw-bg-opacity,1))}@media (min-width:640px){.sm\:text-2xl{font-size:1.5rem;line-height:2rem}.sm\:text-sm{font-size:.875rem;line-height:1.25rem}}</style>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      background-color: #f3f6f4;
+      color: #1a2e22;
+      margin: 0;
+      padding: 0;
+    }
+    .sticky-col-1 {
+      position: sticky;
+      left: 0;
+      z-index: 10;
+    }
+    .sticky-col-2 {
+      position: sticky;
+      left: 52px;
+      z-index: 10;
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+  </style>
 </head>
-<body>
-<!-- 안내 문구 (저장 실패 등) -->
-<div class="notice" id="notice" role="status" aria-live="assertive" hidden></div>
+<body class="pb-12">
+  <div class="max-w-2xl mx-auto px-3 pt-4">
+    <!-- 상단 비고정 한 줄 타이틀 + 누계보기/초기화 버튼 -->
+    <header class="bg-emerald-800 text-white rounded-2xl p-4 shadow-md mb-3">
+      <h1 class="text-xl sm:text-2xl font-extrabold text-center tracking-tight whitespace-nowrap">
+        ⛳ 파크골프 스코어 카드
+      </h1>
+      <div class="grid grid-cols-2 gap-2 mt-3">
+        <button type="button" onclick="scrollToSummary()"
+          class="bg-emerald-700 hover:bg-emerald-600 active:scale-[0.99] text-white font-bold py-2 px-3 rounded-xl text-sm border border-emerald-500/40 transition">
+          📊 누계 보기
+        </button>
+        <button type="button" onclick="resetCurrentRound()"
+          class="bg-emerald-950/70 hover:bg-emerald-900 active:scale-[0.99] text-emerald-100 font-bold py-2 px-3 rounded-xl text-sm border border-emerald-600/40 transition">
+          🔄 초기화
+        </button>
+      </div>
+    </header>
 
-<div class="wrap">
+    <!-- 경기 설정 카드 (일자, 인원, 적색/청색 시작 홀, 경기자 이름) -->
+    <section class="bg-white rounded-2xl p-3.5 shadow-sm border border-emerald-100 mb-3 space-y-3">
+      <!-- 일자 & 월·일 표시 -->
+      <div class="flex items-center justify-between gap-2">
+        <label for="playDate" class="text-sm font-bold text-emerald-950 whitespace-nowrap">📅 일자</label>
+        <div class="flex items-center gap-2">
+          <input id="playDate" type="date" onchange="handleDateChange(this.value)"
+            class="border border-gray-300 rounded-lg px-2.5 py-1.5 text-sm font-semibold text-gray-800 bg-gray-50" />
+          <span id="dateLabel" class="text-sm font-extrabold text-emerald-800 bg-emerald-50 px-2.5 py-1.5 rounded-lg whitespace-nowrap"></span>
+        </div>
+      </div>
 
-  <!-- 소리 켜기/끄기 (아직 동작 없음) -->
-  <div class="topbar">
-    <button type="button" class="sound-btn" id="soundBtn" aria-pressed="true">🔊 소리 켜짐</button>
+      <!-- 인원 선택 (1~4인) -->
+      <div class="grid grid-cols-4 gap-1.5" id="playerCountBtns"></div>
+
+      <!-- 시작 코스 선택 (라벨 없이 버튼만 배치) -->
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" id="btnStartRed" onclick="setStartCourse('red')"
+          class="py-2 px-3 rounded-xl font-bold text-sm border transition">
+          🔴 적색홀 먼저
+        </button>
+        <button type="button" id="btnStartBlue" onclick="setStartCourse('blue')"
+          class="py-2 px-3 rounded-xl font-bold text-sm border transition">
+          🔵 청색홀 먼저
+        </button>
+      </div>
+
+      <!-- 경기자 이름 입력 (전체 이름 표시) -->
+      <div id="playerNameInputs" class="grid grid-cols-2 gap-2"></div>
+    </section>
+
+    <!-- 2~4인 빠른 타수 입력 카드 (- / 타수 / + 만 유지) -->
+    <section id="quickInputSection" class="hidden bg-white rounded-2xl p-3.5 shadow-sm border border-emerald-100 mb-3">
+      <div class="flex items-center justify-between mb-2.5">
+        <button type="button" onclick="changeActiveHole(-1)"
+          class="px-3 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-800 font-bold text-sm">
+          ◀ 이전 홀
+        </button>
+        <div id="activeHoleBadge" class="text-center font-extrabold text-base text-emerald-950"></div>
+        <button type="button" onclick="changeActiveHole(1)"
+          class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-sm">
+          다음 홀 ▶
+        </button>
+      </div>
+      <div id="multiHoleInputList" class="space-y-2"></div>
+    </section>
+
+    <!-- 18홀 스코어표 -->
+    <section class="bg-white rounded-2xl shadow-sm border border-emerald-100 overflow-hidden mb-3">
+      <div class="overflow-x-auto">
+        <table class="w-full border-collapse text-center text-sm">
+          <thead id="scoreTableHead"></thead>
+          <tbody id="scoreTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 기록 저장 버튼 -->
+    <div class="mb-5">
+      <button type="button" onclick="saveRoundHistory()"
+        class="w-full bg-emerald-700 hover:bg-emerald-800 active:scale-[0.99] text-white font-extrabold py-3.5 px-4 rounded-2xl shadow-md text-base transition">
+        💾 기록 저장
+      </button>
+      <p id="saveToast" class="hidden text-center text-xs font-bold text-emerald-700 mt-2"></p>
+    </div>
+
+    <!-- 하단 경기자별 누계 요약 카드 -->
+    <section id="summarySection" class="bg-white rounded-2xl p-4 shadow-sm border border-emerald-100">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-base font-extrabold text-emerald-950">🏆 경기자별 누계</h2>
+        <span id="summaryCourseTag" class="text-xs font-bold text-gray-500"></span>
+      </div>
+      <div id="playerSummaryCards" class="space-y-2.5"></div>
+    </section>
   </div>
 
-  <!-- 1. 제목 -->
-  <h1>나의 파크골프 성장기</h1>
+  <script>
+    const STORAGE_KEY = 'parkgolf_scorecard_state_v1';
+    const HISTORY_KEY = 'parkgolf_scorecard_history_v1';
 
-  <!-- 2. 날짜 + 골프장 선택 -->
-  <section class="box">
-    <p class="date" id="today">&nbsp;</p>
-    <p class="course-label">골프장</p>
-    <div class="course-btns">
-      <button type="button" data-course="삽교" class="on" aria-pressed="true">삽교</button>
-      <button type="button" data-course="기타" aria-pressed="false">기타</button>
-    </div>
+    // 표준 9홀 기준타수 (1~9홀: Par 33)
+    const COURSE_PARS = [3, 4, 3, 4, 5, 3, 4, 3, 4];
 
-    <!-- 기타 골프장을 골랐을 때만 보임 -->
-    <div class="other-par" id="otherPar" hidden>
-      <p>기타 골프장 기본 타수: 합계 <b id="otherParSum">66</b>타</p>
-      <button type="button" class="wide-btn" id="editParBtn">기본 타수 바꾸기</button>
-      <div class="par-editor" id="parEditor" hidden>
-        <div class="pe-grid">
-          <div class="pe-col"><p class="half-line red">적색 1~9홀</p><div id="peFront"></div></div>
-          <div class="pe-col"><p class="half-line blue">청색 1~9홀</p><div id="peBack"></div></div>
-        </div>
-        <div class="pe-actions">
-          <button type="button" class="wide-btn" id="resetParBtn">삽교와 같게 되돌리기</button>
-          <button type="button" class="wide-btn done-btn" id="doneParBtn">다 했어요</button>
-        </div>
-      </div>
-    </div>
+    const DEFAULT_NAMES = ['경기자1', '경기자2', '경기자3', '경기자4'];
 
-    <!-- 함께 치는 인원 -->
-    <p class="mode-label">함께 치는 인원</p>
-    <div class="mode-btns" id="modeBtns">
-      <button type="button" data-mode="1" class="on" aria-pressed="true">혼자</button>
-      <button type="button" data-mode="2" aria-pressed="false">2인</button>
-      <button type="button" data-mode="3" aria-pressed="false">3인</button>
-      <button type="button" data-mode="4" aria-pressed="false">4인</button>
-    </div>
-    <div class="names" id="namesShort" hidden>
-      <p class="names-line" id="namesLine"></p>
-      <button type="button" class="wide-btn" id="editNamesBtn">이름 바꾸기</button>
-    </div>
-    <div class="names" id="namesBox" hidden>
-      <p class="mode-label" style="margin-top:0">이름 (첫 번째가 나)</p>
-      <label class="name-row" id="nameRow0"><span>1번</span><input type="text" id="name0" maxlength="8" autocomplete="off" placeholder="나"></label>
-      <label class="name-row" id="nameRow1"><span>2번</span><input type="text" id="name1" maxlength="8" autocomplete="off" placeholder="예: 김철수"></label>
-      <label class="name-row" id="nameRow2"><span>3번</span><input type="text" id="name2" maxlength="8" autocomplete="off" placeholder="예: 이영희"></label>
-      <label class="name-row" id="nameRow3"><span>4번</span><input type="text" id="name3" maxlength="8" autocomplete="off" placeholder="예: 박민수"></label>
-      <button type="button" class="wide-btn done-btn" id="doneNamesBtn">이름 다 적었어요</button>
-    </div>
-  </section>
-
-  <!-- 3-2. 한 홀씩 입력 (2~4인) -->
-  <section class="box multi" id="multiBox" hidden>
-    <div id="mhHole">
-      <div class="mh-head">
-        <span class="mh-title" id="mhTitle">적색 1번 홀</span>
-        <span class="mh-par" id="mhPar">파 3</span>
-        <span class="mh-step" id="mhStep">18홀 중 1번째</span>
-      </div>
-      <div id="mhPlayers"></div>
-    </div>
-    <div id="mhResult" hidden>
-      <p class="result-title">18홀 결과</p>
-      <table class="rt">
-        <thead><tr><th>이름</th><th>적색</th><th>청색</th><th>합계</th><th>파 대비</th></tr></thead>
-        <tbody id="rtBody"></tbody>
-      </table>
-      <p class="save-hint">확인했으면 아래 [저장]을 눌러 주세요</p>
-    </div>
-    <div class="mh-nav">
-      <button type="button" id="prevHole">◀ 이전 홀</button>
-      <button type="button" class="next" id="nextHole">다음 홀 ▶</button>
-    </div>
-  </section>
-
-  <!-- 3. 18홀 입력칸 -->
-  <section class="box holes-box" id="holesBox">
-    <h2>홀별 타수</h2>
-    <div class="halves">
-      <div class="half"><p class="half-line red">적색 1~9홀</p><div id="front"></div></div>
-      <div class="half"><p class="half-line blue">청색 1~9홀</p><div id="back"></div></div>
-    </div>
-  </section>
-
-  <!-- 4. 이번 라운드 결과 (혼자일 때) -->
-  <section class="box round-box" id="roundBox">
-    <h2>이번 라운드</h2>
-    <div class="result-row"><span>합계</span><span class="val" id="total">–</span></div>
-    <div class="result-row"><span>파 대비</span><span class="val" id="vsPar">–</span></div>
-  </section>
-
-  <!-- 5. 저장 버튼 -->
-  <button type="button" class="save-btn" id="saveBtn">저장</button>
-
-  <!-- 6. 누적 결과 -->
-  <section class="box">
-    <h2>누적 결과</h2>
-    <div class="avg-row"><span>오늘 평균 <small>(18홀)</small></span><span class="val" id="avgToday">–</span></div>
-    <div class="avg-row"><span>이번 달 평균 <small>(18홀)</small></span><span class="val" id="avgMonth">–</span></div>
-    <div class="avg-row"><span>전체 평균 <small>(18홀)</small></span><span class="val" id="avgAll">–</span></div>
-    <h2 style="margin-top:18px">지난 기록</h2>
-    <p class="empty-msg" id="emptyMsg">첫 기록을 남겨 보세요</p>
-    <ul class="rounds" id="rounds"></ul>
-  </section>
-
-</div>
-
-<script>
-  // 홀별 파 — 삽교파크골프장 기본 타수 (바뀌면 이 숫자만 고치면 됩니다)
-  const PARS = [3,4,3,5,4,3,4,3,4,  4,4,3,4,3,5,3,4,3]; // 적색 33 + 청색 33 = 66
-  const PAR_MIN = 2, PAR_MAX = 6;   // 기타 골프장 기본 타수로 고를 수 있는 범위
-  let otherPars = PARS.slice();     // 기타 골프장 기본 타수 (처음엔 삽교와 같음)
-
-  // 오늘 날짜를 "2026년 12월 18일 (금)"처럼 보여 주기
-  const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
-  // "2026-12-18" → "2026년 12월 18일 (금)"
-  function dateText(ymd) {
-    const parts = String(ymd).split('-').map(Number);
-    const d = new Date(parts[0], parts[1] - 1, parts[2]);
-    if (isNaN(d.getTime())) return String(ymd);
-    return d.getFullYear() + '년 ' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일 (' + DAYS[d.getDay()] + ')';
-  }
-
-  // 18홀 칸 그리기 — 적색 1~9홀은 왼쪽, 청색 1~9홀은 오른쪽
-  function holeHtml(i) {
-    // 화면에 보일 홀 번호 — 적색·청색 모두 1~9번
-    const no = (i % 9) + 1;
-    const name = (i < 9 ? '적색 ' : '청색 ') + no + '번 홀';
-    return '<div class="hole">' +
-        '<div class="hole-top">' +
-          '<span class="hole-no">' + no + '번</span>' +
-          '<span class="par" id="par' + i + '">파 ' + PARS[i] + '</span>' +
-        '</div>' +
-        '<div class="hole-bottom">' +
-          '<button type="button" data-hole="' + i + '" data-step="-1" aria-label="' + name + ' 한 타 빼기">−</button>' +
-          '<span class="score empty" id="score' + i + '" aria-live="polite">–</span>' +
-          '<button type="button" data-hole="' + i + '" data-step="1" aria-label="' + name + ' 한 타 더하기">+</button>' +
-        '</div>' +
-        '<div class="hole-avg" id="holeAvg' + i + '" hidden></div>' +
-      '</div>';
-  }
-  let front = '', back = '';
-  for (let i = 0; i < 9; i++) front += holeHtml(i);
-  for (let i = 9; i < 18; i++) back += holeHtml(i);
-  document.getElementById('front').innerHTML = front;
-  document.getElementById('back').innerHTML = back;
-
-  // 홀별 타수 — 안 적은 홀은 null
-  const MIN_SCORE = 1, MAX_SCORE = 10;
-  const scores = new Array(18).fill(null);   // 나(1번)의 타수
-  let course = '삽교'; // 기본은 삽교
-
-  // 함께 치는 사람 (2~4인 모드)
-  let mode = 1;                               // 1=혼자, 2~4=인원 수
-  let names = ['나', '', '', ''];             // 이름 (1번이 나)
-  const others = [null, new Array(18).fill(null), new Array(18).fill(null), new Array(18).fill(null)]; // 2~4번 사람 타수
-  let curHole = 0;                            // 지금 보고 있는 홀 (0~17)
-  let showResult = false;                     // 18홀 결과표를 보는 중인지
-  let editingNames = false;                   // 이름 칸을 펼쳐 둔 상태인지
-  const PLAYERS_KEY = 'pg_players';           // 인원과 이름 기억
-
-  // p번 사람의 타수 18칸
-  function scoresOf(p) { return p === 0 ? scores : others[p]; }
-  // p번 사람 이름 (비어 있으면 "2번 사람")
-  function nameOf(p) { return (names[p] || '').trim() || (p === 0 ? '나' : (p + 1) + '번 사람'); }
-
-  // 휴대폰 안 저장 칸 이름
-  const DRAFT_KEY = 'pg_draft';   // 입력 중인 내용 (임시 저장)
-  const ROUNDS_KEY = 'pg_rounds'; // 저장한 라운드 목록
-  const SOUND_KEY = 'pg_sound';   // 소리 켜기/끄기 ("on" / "off")
-  const OTHER_PARS_KEY = 'pg_pars_other'; // 기타 골프장 기본 타수
-
-  // 지금 고른 골프장의 기본 타수
-  function curPars() {
-    return course === '기타' ? otherPars : PARS;
-  }
-
-  // 18칸이 모두 2~6 사이 숫자인지
-  function validPars(list) {
-    return Array.isArray(list) && list.length === 18 && list.every(function (v) {
-      return Number.isInteger(v) && v >= PAR_MIN && v <= PAR_MAX;
-    });
-  }
-
-  // 오늘 날짜를 "2026-12-18" 모양으로
-  function todayKey() {
-    const d = new Date();
-    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-  }
-
-  // 화면 위쪽에 안내 문구 보여 주기 (ms를 주면 그만큼 뒤에 사라짐)
-  let noticeTimer = null;
-  function showNotice(text, kind, ms) {
-    const el = document.getElementById('notice');
-    el.textContent = text;
-    el.className = 'notice ' + (kind || 'ok');
-    el.hidden = false;
-    clearTimeout(noticeTimer);
-    if (ms) noticeTimer = setTimeout(function () { el.hidden = true; }, ms);
-  }
-
-  // 파와의 차이를 글자로: −1, 파, +2
-  function diffText(d) {
-    if (d === 0) return '파';
-    return d > 0 ? '+' + d : '−' + (-d);
-  }
-  // 파와의 차이에 맞는 색 이름
-  function diffClass(d) {
-    return d < 0 ? 'under' : (d > 0 ? 'over' : 'even');
-  }
-
-  // 한 홀의 타수 칸을 다시 보여 주기
-  function showScore(i) {
-    paintScore(document.getElementById('score' + i), scores[i], curPars()[i]);
-  }
-
-  // 타수 칸 하나 칠하기 (숫자, 색, "−1/파/+2")
-  function paintScore(el, v, par) {
-    el.classList.remove('empty', 'under', 'even', 'over');
-    if (v === null) {
-      el.textContent = '–';
-      el.classList.add('empty');
-    } else {
-      const d = v - par;
-      el.innerHTML = v + '<span class="diff">' + diffText(d) + '</span>';
-      el.classList.add(diffClass(d));
+    function getTodayISO() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
     }
-  }
 
-  // 한 사람의 합계: 기록한 홀의 타수 합, 파 합, 홀 수 (from~to 홀만)
-  function sumOf(sc, pars, from, to) {
-    let total = 0, parSum = 0, played = 0;
-    for (let i = from; i < to; i++) {
-      if (sc[i] !== null) { total += sc[i]; parSum += pars[i]; played++; }
+    function formatKoreanMonthDay(isoStr) {
+      if (!isoStr) return '';
+      const parts = isoStr.split('-').map(Number);
+      if (parts.length !== 3) return isoStr;
+      const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+      const days = ['일', '월', '화', '수', '목', '금', '토'];
+      return `${parts[1]}월 ${parts[2]}일 (${days[dt.getDay()]})`;
     }
-    return { total: total, parSum: parSum, played: played };
-  }
 
-  // 이번 라운드 합계와 파 대비 — 기록한 홀만 셉니다
-  function showTotal() {
-    let total = 0, parSum = 0, played = 0;
-    for (let i = 0; i < 18; i++) {
-      if (scores[i] !== null) {
-        total += scores[i];
-        parSum += curPars()[i];
-        played++;
-      }
+    function createEmptyScores() {
+      return Array.from({ length: 4 }, () => Array(18).fill(null));
     }
-    const totalEl = document.getElementById('total');
-    const vsEl = document.getElementById('vsPar');
-    vsEl.classList.remove('under', 'even', 'over');
-    if (played === 0) {
-      totalEl.textContent = '–';
-      vsEl.textContent = '–';
-      return;
-    }
-    const d = total - parSum;
-    totalEl.textContent = total + '타';
-    vsEl.textContent = d === 0 ? '0 (파)' : diffText(d);
-    vsEl.classList.add(diffClass(d));
-  }
 
-  // [+] [−] 누르기
-  function changeScore(i, step, p) {
-    const sc = scoresOf(p || 0);
-    const cur = sc[i];
-    if (step > 0) {
-      if (cur === null) sc[i] = curPars()[i];         // 처음 [+] → 파 숫자부터
-      else if (cur < MAX_SCORE) sc[i] = cur + 1;      // 10타에서는 그대로
-    } else {
-      if (cur === null) return;                       // 빈칸에서 [−] → 그대로
-      sc[i] = cur > MIN_SCORE ? cur - 1 : null;       // 1타에서 [−] → 빈칸
-    }
-    showScore(i);
-    showTotal();
-    if (mode > 1) showMulti();
-    saveDraft();
-  }
+    let state = loadState();
 
-  // 입력 중인 내용을 휴대폰에 임시 저장
-  function saveDraft() {
-    try {
-      localStorage.setItem(DRAFT_KEY, JSON.stringify({
-        date: todayKey(), course: course, scores: scores,
-        others: others.slice(1), hole: curHole, result: showResult
-      }));
-      // 저장이 다시 잘 되면 빨간 안내는 치움
-      const n = document.getElementById('notice');
-      if (n.classList.contains('err')) n.hidden = true;
-    } catch (err) {
-      showNotice('입력한 내용을 저장하지 못했어요. 화면을 닫지 말아 주세요.', 'err');
-    }
-  }
-
-  // 다시 열었을 때 임시 저장한 내용 불러오기
-  function loadDraft() {
-    let draft = null;
-    try {
-      const text = localStorage.getItem(DRAFT_KEY);
-      if (text) draft = JSON.parse(text);
-    } catch (err) {
-      showNotice('입력하던 내용을 불러오지 못했어요.', 'err', 5000);
-      return;
-    }
-    if (!draft || typeof draft !== 'object') return;
-    // 날짜가 오늘이 아니면 (어제 입력하다 만 기록) 불러오지 않고 지움
-    if (draft.date !== todayKey()) {
-      removeDraft();
-      if (draftHasScores(draft)) showNotice('어제 입력하다 만 기록은 지웠어요', 'ok', 3000);
-      return;
-    }
-    // 골프장 — 삽교 또는 기타만
-    if (draft.course === '삽교' || draft.course === '기타') course = draft.course;
-    // 타수 — 1~10타 또는 빈칸만 받아들임
-    copyScores(draft.scores, scores);
-    if (Array.isArray(draft.others)) {
-      for (let p = 1; p < 4; p++) copyScores(draft.others[p - 1], others[p]);
-    }
-    if (Number.isInteger(draft.hole) && draft.hole >= 0 && draft.hole < 18) curHole = draft.hole;
-    showResult = draft.result === true;
-  }
-
-  // 임시 저장만 지우기 (저장한 기록·이름·기본 타수·소리 설정은 건드리지 않음)
-  function removeDraft() {
-    try { localStorage.removeItem(DRAFT_KEY); } catch (err) { /* 못 지워도 다음 입력 때 덮어씀 */ }
-  }
-
-  // 임시 저장에 적힌 타수가 하나라도 있는지 (나와 함께 친 사람 모두)
-  function draftHasScores(draft) {
-    const lists = [draft.scores].concat(Array.isArray(draft.others) ? draft.others : []);
-    return lists.some(function (l) {
-      return Array.isArray(l) && l.some(function (v) { return v !== null && v !== undefined; });
-    });
-  }
-
-  // 저장된 타수를 확인하며 옮겨 담기
-  function copyScores(from, to) {
-    if (!Array.isArray(from)) return;
-    for (let i = 0; i < 18; i++) {
-      const v = from[i];
-      to[i] = (Number.isInteger(v) && v >= MIN_SCORE && v <= MAX_SCORE) ? v : null;
-    }
-  }
-
-  // 고른 골프장 버튼을 색으로 표시
-  function showCourse() {
-    document.querySelectorAll('.course-btns button').forEach(function (b) {
-      const on = b.dataset.course === course;
-      b.classList.toggle('on', on);
-      b.setAttribute('aria-pressed', on ? 'true' : 'false');
-    });
-    showOtherPar();
-  }
-
-  document.querySelector('.course-btns').addEventListener('click', function (e) {
-    const btn = e.target.closest('button[data-course]');
-    if (!btn) return;
-    course = btn.dataset.course;
-    showCourse();
-    showHoles();
-    if (mode > 1) showMulti();
-    saveDraft();
-  });
-
-  // 홀 칸의 "파 ○"와 타수 색, 합계를 지금 골프장 기준으로 다시 그리기
-  function showHoles() {
-    const pars = curPars();
-    for (let i = 0; i < 18; i++) {
-      document.getElementById('par' + i).textContent = '파 ' + pars[i];
-      showScore(i);
-    }
-    showTotal();
-  }
-
-  // ── 기타 골프장 기본 타수 ──
-  function loadOtherPars() {
-    try {
-      const text = localStorage.getItem(OTHER_PARS_KEY);
-      if (text) {
-        const list = JSON.parse(text);
-        if (validPars(list)) otherPars = list;
-      }
-    } catch (err) {
-      showNotice('기타 골프장 기본 타수를 불러오지 못했어요.', 'err', 4000);
-    }
-  }
-
-  function saveOtherPars() {
-    try {
-      localStorage.setItem(OTHER_PARS_KEY, JSON.stringify(otherPars));
-    } catch (err) {
-      showNotice('기본 타수를 저장하지 못했어요.', 'err', 4000);
-    }
-  }
-
-  // 바꾸기 칸 그리기 (적색 왼쪽, 청색 오른쪽)
-  function peHtml(i) {
-    const no = (i % 9) + 1;
-    const name = (i < 9 ? '적색 ' : '청색 ') + no + '번 홀 기본 타수';
-    return '<div class="hole">' +
-        '<div class="hole-top"><span class="hole-no">' + no + '번</span></div>' +
-        '<div class="hole-bottom">' +
-          '<button type="button" data-pe="' + i + '" data-step="-1" aria-label="' + name + ' 줄이기">−</button>' +
-          '<span class="pe-val" id="pe' + i + '"></span>' +
-          '<button type="button" data-pe="' + i + '" data-step="1" aria-label="' + name + ' 늘리기">+</button>' +
-        '</div>' +
-      '</div>';
-  }
-  (function () {
-    let f = '', b = '';
-    for (let i = 0; i < 9; i++) f += peHtml(i);
-    for (let i = 9; i < 18; i++) b += peHtml(i);
-    document.getElementById('peFront').innerHTML = f;
-    document.getElementById('peBack').innerHTML = b;
-  })();
-
-  // 기타 골프장 칸 보여 주기
-  function showOtherPar() {
-    document.getElementById('otherPar').hidden = course !== '기타';
-    let sum = 0;
-    for (let i = 0; i < 18; i++) {
-      sum += otherPars[i];
-      document.getElementById('pe' + i).textContent = otherPars[i];
-    }
-    document.getElementById('otherParSum').textContent = sum;
-  }
-
-  // 바꾼 기본 타수를 저장하고 화면 전체에 반영
-  function otherParsChanged() {
-    saveOtherPars();
-    showOtherPar();
-    showHoles();
-  }
-
-  document.getElementById('editParBtn').addEventListener('click', function () {
-    const ed = document.getElementById('parEditor');
-    ed.hidden = !ed.hidden;
-    this.textContent = ed.hidden ? '기본 타수 바꾸기' : '바꾸기 닫기';
-  });
-  document.getElementById('doneParBtn').addEventListener('click', function () {
-    document.getElementById('parEditor').hidden = true;
-    document.getElementById('editParBtn').textContent = '기본 타수 바꾸기';
-    showNotice('기타 골프장 기본 타수를 저장했어요', 'ok', 2500);
-  });
-  document.getElementById('resetParBtn').addEventListener('click', function () {
-    if (!confirm('기타 골프장 기본 타수를 삽교와 같게 되돌릴까요?')) return;
-    otherPars = PARS.slice();
-    otherParsChanged();
-  });
-  document.getElementById('parEditor').addEventListener('click', function (e) {
-    const btn = e.target.closest('button[data-pe]');
-    if (!btn) return;
-    const i = Number(btn.dataset.pe);
-    const v = otherPars[i] + Number(btn.dataset.step);
-    if (v < PAR_MIN || v > PAR_MAX) return;
-    otherPars[i] = v;
-    otherParsChanged();
-  });
-
-  document.querySelector('.halves').addEventListener('click', function (e) {
-    const btn = e.target.closest('button[data-hole]');
-    if (!btn) return;
-    changeScore(Number(btn.dataset.hole), Number(btn.dataset.step));
-  });
-
-  // ── 저장한 라운드 ──
-  let rounds = [];
-
-  // 저장한 라운드 목록 불러오기
-  function loadRounds() {
-    try {
-      const text = localStorage.getItem(ROUNDS_KEY);
-      const list = text ? JSON.parse(text) : [];
-      rounds = Array.isArray(list) ? list.filter(function (r) {
-        return r && typeof r === 'object' && Array.isArray(r.scores) && typeof r.total === 'number';
-      }) : [];
-    } catch (err) {
-      rounds = [];
-      showNotice('지난 기록을 불러오지 못했어요.', 'err', 5000);
-    }
-  }
-
-  // 라운드 목록을 휴대폰에 쓰기 — 잘 되면 true
-  function writeRounds(list) {
-    try {
-      localStorage.setItem(ROUNDS_KEY, JSON.stringify(list));
-      return true;
-    } catch (err) {
-      return false;
-    }
-  }
-
-  // 저장한 라운드의 기본 타수 — 저장할 때 함께 적어 둔 것, 없으면(예전 기록) 삽교
-  function roundPars(r) {
-    return validPars(r.pars) ? r.pars : PARS;
-  }
-
-  // 기록한 홀들의 파 합계
-  function parSumOf(sc, pars) {
-    let sum = 0;
-    for (let i = 0; i < 18; i++) if (sc[i] !== null && sc[i] !== undefined) sum += pars[i];
-    return sum;
-  }
-
-  // 평균을 "68.3타"처럼 소수점 첫째 자리까지
-  function avgText(list) {
-    if (list.length === 0) return '–';
-    let sum = 0;
-    list.forEach(function (r) { sum += r.total; });
-    return (sum / list.length).toFixed(1) + '타';
-  }
-
-  // 오늘·이번 달·전체 평균과 홀별 평균(삽교) 보여 주기
-  function showAverages() {
-    const today = todayKey();
-    const month = today.slice(0, 7); // "2026-12"
-    const full = rounds.filter(function (r) { return r.holesPlayed === 18; });
-
-    // 오늘 평균 — 오늘 18홀 라운드가 1개면 그 합계, 2개 이상이면 평균
-    const todays = full.filter(function (r) { return r.date === today; });
-    document.getElementById('avgToday').textContent =
-      todays.length === 1 ? todays[0].total + '타' : avgText(todays);
-    // 이번 달·전체 평균 — 18홀을 다 친 라운드만
-    document.getElementById('avgMonth').textContent =
-      avgText(full.filter(function (r) { return String(r.date).slice(0, 7) === month; }));
-    document.getElementById('avgAll').textContent = avgText(full);
-
-    // 홀별 평균 — 삽교 기록 중 그 홀을 적은 것만
-    const sapgyo = rounds.filter(function (r) { return r.course === '삽교'; });
-    for (let i = 0; i < 18; i++) {
-      let sum = 0, cnt = 0;
-      sapgyo.forEach(function (r) {
-        const v = r.scores[i];
-        if (typeof v === 'number') { sum += v; cnt++; }
-      });
-      const el = document.getElementById('holeAvg' + i);
-      if (cnt === 0) {
-        el.hidden = true;
-      } else {
-        el.textContent = '삽교 평균 ' + (sum / cnt).toFixed(1);
-        el.hidden = false;
-      }
-    }
-  }
-
-  // 지난 기록 목록 그리기 — 최신 기록이 맨 위
-  function showRounds() {
-    showAverages();
-    const ul = document.getElementById('rounds');
-    ul.innerHTML = '';
-    document.getElementById('emptyMsg').hidden = rounds.length > 0;
-    const sorted = rounds.slice().sort(function (a, b) {
-      if (a.date !== b.date) return a.date < b.date ? 1 : -1;
-      return Number(b.id) - Number(a.id);
-    });
-    sorted.forEach(function (r) {
-      const d = r.total - parSumOf(r.scores, roundPars(r));
-      const li = document.createElement('li');
-      li.className = 'round';
-
-      // 첫 줄: 날짜 (18홀 미만이면 "· 12홀 기록")
-      const top = document.createElement('div');
-      top.className = 'round-date';
-      top.textContent = dateText(r.date);
-      if (r.holesPlayed < 18) {
-        const sub = document.createElement('span');
-        sub.className = 'sub';
-        sub.textContent = ' · ' + r.holesPlayed + '홀 기록';
-        top.append(sub);
-      }
-      // 둘째 줄: 골프장 · 합계 · 파 대비 + [지우기]
-      const row = document.createElement('div');
-      row.className = 'round-row';
-      const bottom = document.createElement('div');
-      bottom.className = 'round-info round-score';
-      const courseSpan = document.createElement('span');
-      courseSpan.textContent = r.course + ' · ';
-      const totalB = document.createElement('b');
-      totalB.textContent = r.total + '타 ';
-      const diffSpan = document.createElement('b');
-      diffSpan.className = diffClass(d);
-      diffSpan.textContent = d === 0 ? '0 (파)' : diffText(d);
-      bottom.append(courseSpan, totalB, diffSpan);
-
-      const del = document.createElement('button');
-      del.type = 'button';
-      del.className = 'del-btn';
-      del.textContent = '지우기';
-      del.addEventListener('click', function () { deleteRound(r.id); });
-
-      row.append(bottom, del);
-      li.append(top, row);
-      // 함께 친 사람: "함께: 김철수 70타 · 이영희 68타(12홀)"
-      if (Array.isArray(r.players) && r.players.length > 1) {
-        const w = document.createElement('div');
-        w.className = 'round-with';
-        w.textContent = '함께: ' + r.players.slice(1).map(function (pl) {
-          return String(pl.name) + ' ' + pl.total + '타' + (pl.holesPlayed < 18 ? '(' + pl.holesPlayed + '홀)' : '');
-        }).join(' · ');
-        li.append(w);
-      }
-      ul.append(li);
-    });
-  }
-
-  // ── 함께 치는 인원 (2~4인) ──
-  function loadPlayers() {
-    try {
-      const text = localStorage.getItem(PLAYERS_KEY);
-      if (!text) return;
-      const d = JSON.parse(text);
-      if (d && [1, 2, 3, 4].indexOf(d.mode) >= 0) mode = d.mode;
-      if (d && Array.isArray(d.names)) {
-        for (let p = 0; p < 4; p++) if (typeof d.names[p] === 'string') names[p] = d.names[p].slice(0, 8);
-      }
-    } catch (err) {
-      showNotice('이름을 불러오지 못했어요.', 'err', 4000);
-    }
-  }
-
-  function savePlayers() {
-    try {
-      localStorage.setItem(PLAYERS_KEY, JSON.stringify({ mode: mode, names: names }));
-    } catch (err) {
-      showNotice('이름을 저장하지 못했어요.', 'err', 4000);
-    }
-  }
-
-  // 인원 버튼, 이름 칸, 화면 바꾸기
-  function showMode() {
-    document.querySelectorAll('#modeBtns button').forEach(function (b) {
-      const on = Number(b.dataset.mode) === mode;
-      b.classList.toggle('on', on);
-      b.setAttribute('aria-pressed', on ? 'true' : 'false');
-    });
-    // 이름이 다 있으면 한 줄로 접고, 비었거나 [이름 바꾸기]를 누르면 펼침
-    let allNamed = true;
-    for (let p = 1; p < mode; p++) if (!(names[p] || '').trim()) allNamed = false;
-    const open = mode > 1 && (editingNames || !allNamed);
-    document.getElementById('namesBox').hidden = !open;
-    document.getElementById('namesShort').hidden = mode === 1 || open;
-    const list = [];
-    for (let p = 0; p < mode; p++) list.push(nameOf(p));
-    document.getElementById('namesLine').textContent = '함께: ' + list.join(', ');
-    for (let p = 0; p < 4; p++) {
-      document.getElementById('nameRow' + p).hidden = p >= mode;
-      const input = document.getElementById('name' + p);
-      if (document.activeElement !== input) input.value = names[p];
-    }
-    document.getElementById('holesBox').hidden = mode > 1;   // 혼자: 18홀 칸
-    document.getElementById('roundBox').hidden = mode > 1;
-    document.getElementById('multiBox').hidden = mode === 1; // 2~4인: 한 홀씩
-    if (mode > 1) showMulti();
-  }
-
-  // 한 홀씩 화면 그리기
-  function showMulti() {
-    const pars = curPars();
-    document.getElementById('mhHole').hidden = showResult;
-    document.getElementById('mhResult').hidden = !showResult;
-    const prev = document.getElementById('prevHole');
-    const next = document.getElementById('nextHole');
-
-    if (showResult) {
-      // 18홀 결과표
-      const body = document.getElementById('rtBody');
-      body.innerHTML = '';
-      for (let p = 0; p < mode; p++) {
-        const sc = scoresOf(p);
-        const red = sumOf(sc, pars, 0, 9), blue = sumOf(sc, pars, 9, 18), all = sumOf(sc, pars, 0, 18);
-        const tr = document.createElement('tr');
-        const tdName = document.createElement('td');
-        tdName.textContent = nameOf(p);
-        if (all.played < 18) {
-          const h = document.createElement('span');
-          h.className = 'holes';
-          h.textContent = all.played + '홀 기록';
-          tdName.append(h);
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            date: parsed.date || getTodayISO(),
+            playerCount: [1, 2, 3, 4].includes(parsed.playerCount) ? parsed.playerCount : 4,
+            startCourse: parsed.startCourse === 'blue' ? 'blue' : 'red',
+            names: Array.isArray(parsed.names) && parsed.names.length === 4 ? parsed.names : [...DEFAULT_NAMES],
+            scores: Array.isArray(parsed.scores) && parsed.scores.length === 4 ? parsed.scores : createEmptyScores(),
+            activeHole: typeof parsed.activeHole === 'number' ? Math.min(17, Math.max(0, parsed.activeHole)) : 0
+          };
         }
-        const cell = function (text, cls) {
-          const td = document.createElement('td');
-          td.textContent = text;
-          if (cls) td.className = cls;
-          return td;
-        };
-        const d = all.total - all.parSum;
-        const vs = cell(all.played ? (d === 0 ? '0' : diffText(d)) : '–', diffClass(d));
-        if (!all.played) vs.className = '';
-        tr.append(tdName,
-          cell(red.played ? red.total : '–'),
-          cell(blue.played ? blue.total : '–'),
-          cell(all.played ? all.total : '–', 'sum'),
-          vs);
-        body.append(tr);
-      }
-      prev.textContent = '◀ 청색 9번 홀로';
-      prev.hidden = false;
-      next.hidden = true;
-      return;
+      } catch (_) {}
+      return {
+        date: getTodayISO(),
+        playerCount: 4,
+        startCourse: 'red',
+        names: [...DEFAULT_NAMES],
+        scores: createEmptyScores(),
+        activeHole: 0
+      };
     }
 
-    // 지금 홀 머리글
-    const i = curHole;
-    const title = document.getElementById('mhTitle');
-    title.textContent = (i < 9 ? '적색 ' : '청색 ') + ((i % 9) + 1) + '번 홀';
-    title.className = 'mh-title ' + (i < 9 ? 'red' : 'blue');
-    document.getElementById('mhPar').textContent = '파 ' + pars[i];
-    document.getElementById('mhStep').textContent = '18홀 중 ' + (i + 1) + '번째';
+    function persistState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (_) {}
+    }
 
-    // 사람마다 한 줄
-    const box = document.getElementById('mhPlayers');
-    box.innerHTML = '';
-    for (let p = 0; p < mode; p++) {
-      const sc = scoresOf(p);
-      const so = sumOf(sc, pars, 0, 18);
-      const row = document.createElement('div');
-      row.className = 'mp';
-      const top = document.createElement('div');
-      top.className = 'mp-top';
-      const nm = document.createElement('span');
-      nm.className = 'mp-name';
-      nm.textContent = nameOf(p);
-      const sum = document.createElement('span');
-      sum.className = 'mp-sum';
-      if (so.played) {
-        const d = so.total - so.parSum;
-        sum.textContent = '지금까지 ' + so.total + '타 (' + (d === 0 ? '파' : diffText(d)) + ')';
+    function getHoleSequence() {
+      const first = state.startCourse === 'red'
+        ? { key: 'red', label: '적색', badgeClass: 'bg-rose-100 text-rose-800' }
+        : { key: 'blue', label: '청색', badgeClass: 'bg-sky-100 text-sky-800' };
+      const second = state.startCourse === 'red'
+        ? { key: 'blue', label: '청색', badgeClass: 'bg-sky-100 text-sky-800' }
+        : { key: 'red', label: '적색', badgeClass: 'bg-rose-100 text-rose-800' };
+
+      const list = [];
+      for (let i = 0; i < 9; i++) {
+        list.push({
+          index: i,
+          half: 'front',
+          courseKey: first.key,
+          courseLabel: first.label,
+          badgeClass: first.badgeClass,
+          holeNum: i + 1,
+          par: COURSE_PARS[i]
+        });
+      }
+      for (let i = 0; i < 9; i++) {
+        list.push({
+          index: i + 9,
+          half: 'back',
+          courseKey: second.key,
+          courseLabel: second.label,
+          badgeClass: second.badgeClass,
+          holeNum: i + 1,
+          par: COURSE_PARS[i]
+        });
+      }
+      return list;
+    }
+
+    function handleDateChange(val) {
+      state.date = val || getTodayISO();
+      persistState();
+      renderAll();
+    }
+
+    function setPlayerCount(cnt) {
+      state.playerCount = cnt;
+      persistState();
+      renderAll();
+    }
+
+    function setStartCourse(course) {
+      state.startCourse = course;
+      persistState();
+      renderAll();
+    }
+
+    function updatePlayerName(idx, val) {
+      state.names[idx] = val;
+      persistState();
+      renderTableHeadersOnly();
+      renderQuickMultiInput();
+      renderSummaryCards();
+    }
+
+    function changeActiveHole(delta) {
+      state.activeHole = (state.activeHole + delta + 18) % 18;
+      persistState();
+      renderQuickMultiInput();
+      renderScoreTable();
+    }
+
+    function selectActiveHole(idx) {
+      state.activeHole = idx;
+      persistState();
+      renderQuickMultiInput();
+      renderScoreTable();
+    }
+
+    function adjustScore(playerIdx, holeIdx, delta) {
+      const holes = getHoleSequence();
+      const par = holes[holeIdx].par;
+      const cur = state.scores[playerIdx][holeIdx];
+      let next;
+      if (cur === null || cur === undefined) {
+        next = delta > 0 ? par : Math.max(1, par - 1);
       } else {
-        sum.textContent = '지금까지 –';
+        next = Math.max(1, Math.min(20, cur + delta));
       }
-      top.append(nm, sum);
-      const bottom = document.createElement('div');
-      bottom.className = 'mp-bottom';
-      const minus = document.createElement('button');
-      minus.type = 'button';
-      minus.textContent = '−';
-      minus.dataset.p = p; minus.dataset.step = '-1';
-      minus.setAttribute('aria-label', nameOf(p) + ' 한 타 빼기');
-      const val = document.createElement('span');
-      val.className = 'score';
-      paintScore(val, sc[i], pars[i]);
-      const plus = document.createElement('button');
-      plus.type = 'button';
-      plus.textContent = '+';
-      plus.dataset.p = p; plus.dataset.step = '1';
-      plus.setAttribute('aria-label', nameOf(p) + ' 한 타 더하기');
-      bottom.append(minus, val, plus);
-      row.append(top, bottom);
-      box.append(row);
+      state.scores[playerIdx][holeIdx] = next;
+      persistState();
+      renderQuickMultiInput();
+      renderScoreTable();
+      renderSummaryCards();
     }
 
-    prev.textContent = '◀ 이전 홀';
-    prev.hidden = i === 0;
-    next.hidden = false;
-    next.textContent = i === 17 ? '결과 보기 ▶' : '다음 홀 ▶';
-  }
-
-  document.getElementById('mhPlayers').addEventListener('click', function (e) {
-    const btn = e.target.closest('button[data-p]');
-    if (!btn) return;
-    changeScore(curHole, Number(btn.dataset.step), Number(btn.dataset.p));
-  });
-
-  // 홀을 옮기면 화면 맨 위가 홀 칸에 오도록
-  function moveHole() {
-    showMulti();
-    saveDraft();
-    const box = document.getElementById('multiBox');
-    if (box.getBoundingClientRect().top < 0) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
-  document.getElementById('nextHole').addEventListener('click', function () {
-    if (curHole < 17) curHole++;
-    else showResult = true;
-    moveHole();
-  });
-  document.getElementById('prevHole').addEventListener('click', function () {
-    if (showResult) showResult = false;
-    else if (curHole > 0) curHole--;
-    moveHole();
-  });
-
-  document.getElementById('modeBtns').addEventListener('click', function (e) {
-    const btn = e.target.closest('button[data-mode]');
-    if (!btn) return;
-    mode = Number(btn.dataset.mode);
-    editingNames = false;
-    savePlayers();
-    showMode();
-  });
-
-  document.getElementById('editNamesBtn').addEventListener('click', function () {
-    editingNames = true;
-    showMode();
-    document.getElementById('name1').focus();
-  });
-  document.getElementById('doneNamesBtn').addEventListener('click', function () {
-    editingNames = false;
-    showMode();
-  });
-
-  // 이름을 적을 때마다 기억
-  for (let p = 0; p < 4; p++) {
-    document.getElementById('name' + p).addEventListener('input', function () {
-      names[p] = this.value.slice(0, 8);
-      savePlayers();
-      if (mode > 1) showMulti();
-    });
-  }
-
-  // [저장] 누르기
-  function saveRound() {
-    let total = 0, played = 0;
-    for (let i = 0; i < 18; i++) {
-      if (scores[i] !== null) { total += scores[i]; played++; }
+    function setDirectScore(playerIdx, holeIdx, rawVal) {
+      if (rawVal === '' || rawVal === null) {
+        state.scores[playerIdx][holeIdx] = null;
+      } else {
+        const num = parseInt(rawVal, 10);
+        state.scores[playerIdx][holeIdx] = isNaN(num) ? null : Math.max(1, Math.min(20, num));
+      }
+      persistState();
+      renderScoreTable();
+      renderSummaryCards();
     }
-    if (played === 0) {
-      showNotice(mode > 1 ? '1번(나) 타수를 적어 주세요' : '한 홀 이상 기록해 주세요', 'err', 3000);
-      return;
+
+    function resetCurrentRound() {
+      if (!confirm('현재 입력된 타수를 모두 초기화할까요? (경기자 이름은 유지됩니다)')) return;
+      state.scores = createEmptyScores();
+      state.activeHole = 0;
+      persistState();
+      renderAll();
     }
-    const round = {
-      id: String(Date.now()),
-      date: todayKey(),
-      course: course,
-      scores: scores.slice(),
-      pars: curPars().slice(),   // 이 라운드의 기본 타수 (나중에 기타 타수를 바꿔도 그대로)
-      total: total,
-      holesPlayed: played
-    };
-    // 2~4인이면 함께 친 사람 기록도 같이 (평균에는 나만 들어감)
-    if (mode > 1) {
-      round.players = [];
-      for (let p = 0; p < mode; p++) {
-        const r = sumOf(scoresOf(p), round.pars, 0, 18);
-        if (p > 0 && r.played === 0) continue;   // 한 홀도 안 적은 사람은 빼기
-        round.players.push({ name: nameOf(p), scores: scoresOf(p).slice(), total: r.total, holesPlayed: r.played });
+
+    function scrollToSummary() {
+      const el = document.getElementById('summarySection');
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function saveRoundHistory() {
+      const holes = getHoleSequence();
+      const records = [];
+      for (let p = 0; p < state.playerCount; p++) {
+        const name = (state.names[p] || '').trim() || DEFAULT_NAMES[p];
+        const total = state.scores[p].reduce((acc, v) => acc + (typeof v === 'number' ? v : 0), 0);
+        const playedPar = state.scores[p].reduce((acc, v, idx) => acc + (typeof v === 'number' ? holes[idx].par : 0), 0);
+        records.push({ name, total, diff: total - playedPar });
+      }
+      try {
+        const prev = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+        prev.unshift({
+          savedAt: new Date().toISOString(),
+          date: state.date,
+          startCourse: state.startCourse,
+          records
+        });
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(prev.slice(0, 50)));
+      } catch (_) {}
+
+      const toast = document.getElementById('saveToast');
+      toast.textContent = `✅ ${formatKoreanMonthDay(state.date)} 경기 기록이 저장되었습니다.`;
+      toast.classList.remove('hidden');
+      setTimeout(() => toast.classList.add('hidden'), 3000);
+    }
+
+    function renderControls() {
+      const dateInput = document.getElementById('playDate');
+      dateInput.value = state.date;
+      document.getElementById('dateLabel').textContent = formatKoreanMonthDay(state.date);
+
+      const countWrap = document.getElementById('playerCountBtns');
+      countWrap.innerHTML = [1, 2, 3, 4].map((cnt) => {
+        const active = state.playerCount === cnt;
+        return `<button type="button" onclick="setPlayerCount(${cnt})"
+          class="py-2 rounded-xl font-extrabold text-sm border transition ${
+            active
+              ? 'bg-emerald-800 text-white border-emerald-800 shadow-sm'
+              : 'bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100'
+          }">${cnt}인</button>`;
+      }).join('');
+
+      const btnRed = document.getElementById('btnStartRed');
+      const btnBlue = document.getElementById('btnStartBlue');
+      btnRed.className = `py-2 px-3 rounded-xl font-extrabold text-sm border transition ${
+        state.startCourse === 'red'
+          ? 'bg-rose-600 text-white border-rose-600 shadow-sm'
+          : 'bg-rose-50 text-rose-800 border-rose-200'
+      }`;
+      btnBlue.className = `py-2 px-3 rounded-xl font-extrabold text-sm border transition ${
+        state.startCourse === 'blue'
+          ? 'bg-sky-600 text-white border-sky-600 shadow-sm'
+          : 'bg-sky-50 text-sky-800 border-sky-200'
+      }`;
+
+      const nameWrap = document.getElementById('playerNameInputs');
+      nameWrap.className = state.playerCount === 1 ? 'grid grid-cols-1 gap-2' : 'grid grid-cols-2 gap-2';
+      let nameHtml = '';
+      for (let i = 0; i < state.playerCount; i++) {
+        nameHtml += `
+          <div class="flex items-center gap-1.5 bg-gray-50 border border-gray-200 rounded-xl px-2.5 py-1.5">
+            <span class="text-xs font-extrabold text-emerald-800 whitespace-nowrap">${i + 1}번</span>
+            <input type="text" value="${escapeHtml(state.names[i] || '')}"
+              placeholder="${DEFAULT_NAMES[i]}"
+              oninput="updatePlayerName(${i}, this.value)"
+              class="w-full bg-transparent text-sm font-bold text-gray-900 focus:outline-none" />
+          </div>`;
+      }
+      nameWrap.innerHTML = nameHtml;
+    }
+
+    function renderQuickMultiInput() {
+      const section = document.getElementById('quickInputSection');
+      if (state.playerCount === 1) {
+        section.classList.add('hidden');
+        return;
+      }
+      section.classList.remove('hidden');
+
+      const holes = getHoleSequence();
+      const hole = holes[state.activeHole];
+      document.getElementById('activeHoleBadge').innerHTML =
+        `<span class="px-2 py-0.5 rounded-md text-xs mr-1 ${hole.badgeClass}">${hole.courseLabel}</span>${hole.holeNum}홀 <span class="text-xs font-bold text-gray-500">(기준 ${hole.par}타)</span>`;
+
+      let html = '';
+      for (let p = 0; p < state.playerCount; p++) {
+        const displayName = (state.names[p] || '').trim() || DEFAULT_NAMES[p];
+        const val = state.scores[p][state.activeHole];
+        const scoreText = typeof val === 'number' ? val : '-';
+        const diffText = typeof val === 'number' ? formatDiffBadge(val - hole.par) : '';
+
+        html += `
+          <div class="flex items-center justify-between gap-2 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="font-extrabold text-sm text-gray-900 whitespace-nowrap break-keep">${escapeHtml(displayName)}</span>
+              ${diffText}
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button type="button" onclick="adjustScore(${p}, ${state.activeHole}, -1)"
+                class="w-9 h-9 rounded-lg bg-white border border-gray-300 font-extrabold text-lg text-gray-800 active:bg-gray-200">−</button>
+              <span class="w-8 text-center font-extrabold text-lg text-emerald-950">${scoreText}</span>
+              <button type="button" onclick="adjustScore(${p}, ${state.activeHole}, 1)"
+                class="w-9 h-9 rounded-lg bg-emerald-700 text-white font-extrabold text-lg active:bg-emerald-800">+</button>
+            </div>
+          </div>`;
+      }
+      document.getElementById('multiHoleInputList').innerHTML = html;
+    }
+
+    function buildHeaderRowHtml(bgClass = 'bg-emerald-900 text-white') {
+      let playerCols = '';
+      for (let p = 0; p < state.playerCount; p++) {
+        const name = (state.names[p] || '').trim() || DEFAULT_NAMES[p];
+        playerCols += `<th class="py-2.5 px-2 font-extrabold text-xs sm:text-sm whitespace-nowrap break-keep min-w-[74px] border-l border-emerald-700/40">${escapeHtml(name)}</th>`;
+      }
+      return `
+        <tr class="${bgClass}">
+          <th class="sticky-col-1 ${bgClass} py-2.5 px-1.5 font-extrabold text-xs w-[52px] min-w-[52px]">홀</th>
+          <th class="sticky-col-2 ${bgClass} py-2.5 px-1.5 font-extrabold text-xs w-[44px] min-w-[44px] border-l border-emerald-700/40">기준</th>
+          ${playerCols}
+        </tr>`;
+    }
+
+    function renderTableHeadersOnly() {
+      const thead = document.getElementById('scoreTableHead');
+      if (thead) thead.innerHTML = buildHeaderRowHtml();
+      const midHeader = document.getElementById('midCourseHeaderRow');
+      if (midHeader) {
+        midHeader.outerHTML = buildHeaderRowHtml('bg-emerald-800 text-white').replace('<tr ', '<tr id="midCourseHeaderRow" ');
       }
     }
-    const parSum = parSumOf(round.scores, round.pars);
-    const next = rounds.concat([round]);
-    if (!writeRounds(next)) {
-      showNotice('기록을 저장하지 못했어요. 입력한 내용은 그대로 있어요.', 'err');
-      return;
+
+    function renderScoreTable() {
+      const thead = document.getElementById('scoreTableHead');
+      const tbody = document.getElementById('scoreTableBody');
+      thead.innerHTML = buildHeaderRowHtml();
+
+      const holes = getHoleSequence();
+      let rows = '';
+
+      // 전반 9홀
+      for (let i = 0; i < 9; i++) {
+        rows += buildHoleRowHtml(holes[i]);
+      }
+      // 전반 소계
+      rows += buildSubtotalRowHtml('전반 계', 0, 9);
+
+      // 후반 1홀 위 반복 헤더 (홀, 기준, 경기자 전체 이름)
+      rows += buildHeaderRowHtml('bg-emerald-800 text-white').replace('<tr ', '<tr id="midCourseHeaderRow" ');
+
+      // 후반 9홀
+      for (let i = 9; i < 18; i++) {
+        rows += buildHoleRowHtml(holes[i]);
+      }
+      // 후반 소계
+      rows += buildSubtotalRowHtml('후반 계', 9, 18);
+
+      // 18홀 총계
+      rows += buildSubtotalRowHtml('합계', 0, 18, true);
+
+      tbody.innerHTML = rows;
     }
-    rounds = next;
-    // 입력칸 비우고 임시 저장도 지우기
-    for (let i = 0; i < 18; i++) {
-      scores[i] = null; showScore(i);
-      for (let p = 1; p < 4; p++) others[p][i] = null;
+
+    function buildHoleRowHtml(hole) {
+      const isSelected = state.playerCount > 1 && state.activeHole === hole.index;
+      const rowBg = isSelected ? 'bg-amber-50' : (hole.index % 2 === 0 ? 'bg-white' : 'bg-gray-50/70');
+      const stickyBg = isSelected ? 'bg-amber-50' : (hole.index % 2 === 0 ? 'bg-white' : 'bg-gray-50');
+
+      let cells = '';
+      for (let p = 0; p < state.playerCount; p++) {
+        const val = state.scores[p][hole.index];
+        if (state.playerCount === 1) {
+          cells += `
+            <td class="py-1 px-1.5 border-t border-l border-gray-200">
+              <div class="flex items-center justify-center gap-1.5">
+                <button type="button" onclick="adjustScore(0, ${hole.index}, -1)"
+                  class="w-7 h-7 rounded bg-gray-100 hover:bg-gray-200 font-bold text-gray-800">−</button>
+                <input type="number" inputmode="numeric" min="1" max="20"
+                  value="${typeof val === 'number' ? val : ''}"
+                  placeholder="-"
+                  onchange="setDirectScore(0, ${hole.index}, this.value)"
+                  class="w-10 text-center font-extrabold text-sm py-1 rounded border border-gray-200 bg-white text-gray-900" />
+                <button type="button" onclick="adjustScore(0, ${hole.index}, 1)"
+                  class="w-7 h-7 rounded bg-emerald-700 text-white font-bold">+</button>
+              </div>
+            </td>`;
+        } else {
+          const badge = typeof val === 'number' ? getScoreChip(val, hole.par) : '<span class="text-gray-300">-</span>';
+          cells += `
+            <td onclick="selectActiveHole(${hole.index})"
+              class="py-2 px-1.5 border-t border-l border-gray-200 cursor-pointer font-extrabold text-sm whitespace-nowrap">
+              ${badge}
+            </td>`;
+        }
+      }
+
+      return `
+        <tr class="${rowBg}">
+          <td onclick="selectActiveHole(${hole.index})"
+            class="sticky-col-1 ${stickyBg} py-2 px-1 border-t border-gray-200 font-extrabold text-xs cursor-pointer whitespace-nowrap">
+            <span class="inline-block px-1.5 py-0.5 rounded ${hole.badgeClass}">${hole.courseLabel[0]}${hole.holeNum}</span>
+          </td>
+          <td onclick="selectActiveHole(${hole.index})"
+            class="sticky-col-2 ${stickyBg} py-2 px-1 border-t border-l border-gray-200 font-bold text-xs text-gray-600 cursor-pointer">
+            ${hole.par}
+          </td>
+          ${cells}
+        </tr>`;
     }
-    curHole = 0;
-    showResult = false;
-    showTotal();
-    if (mode > 1) showMulti();
-    try { localStorage.removeItem(DRAFT_KEY); } catch (err) { /* 지우지 못해도 다음 입력 때 덮어씀 */ }
-    showRounds();
-    showNotice('저장했어요! 합계 ' + total + '타', 'ok', 3000);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    // 파 합계보다 적게 쳤으면 팡파레
-    if (total < parSum) playFanfare();
-  }
 
-  // ── 소리 ──
-  let soundOn = true;
-  let audioCtx = null;
+    function buildSubtotalRowHtml(label, startIdx, endIdx, isGrandTotal = false) {
+      const holes = getHoleSequence();
+      const parSum = holes.slice(startIdx, endIdx).reduce((s, h) => s + h.par, 0);
+      const rowClass = isGrandTotal
+        ? 'bg-emerald-950 text-white font-extrabold'
+        : 'bg-emerald-50 text-emerald-950 font-extrabold';
+      const stickyClass = isGrandTotal ? 'bg-emerald-950 text-white' : 'bg-emerald-50 text-emerald-950';
 
-  // 소리 설정 불러오기 (기본은 켜짐)
-  function loadSound() {
-    try {
-      soundOn = localStorage.getItem(SOUND_KEY) !== 'off';
-    } catch (err) {
-      soundOn = true;
+      let playerCols = '';
+      for (let p = 0; p < state.playerCount; p++) {
+        const slice = state.scores[p].slice(startIdx, endIdx);
+        const sum = slice.reduce((acc, v) => acc + (typeof v === 'number' ? v : 0), 0);
+        const playedPar = slice.reduce((acc, v, i) => acc + (typeof v === 'number' ? holes[startIdx + i].par : 0), 0);
+        const diff = sum - playedPar;
+        const diffStr = sum > 0 ? ` (${diff === 0 ? 'E' : (diff > 0 ? '+' + diff : diff)})` : '';
+        playerCols += `<td class="py-2 px-1.5 border-t border-l border-emerald-200/40 text-xs sm:text-sm whitespace-nowrap">${sum > 0 ? sum + diffStr : '-'}</td>`;
+      }
+
+      return `
+        <tr class="${rowClass}">
+          <td class="sticky-col-1 ${stickyClass} py-2 px-1 border-t border-emerald-200/40 text-xs whitespace-nowrap">${label}</td>
+          <td class="sticky-col-2 ${stickyClass} py-2 px-1 border-t border-l border-emerald-200/40 text-xs">${parSum}</td>
+          ${playerCols}
+        </tr>`;
     }
-  }
 
-  // 소리 버튼 글자 바꾸기
-  function showSound() {
-    const btn = document.getElementById('soundBtn');
-    btn.textContent = soundOn ? '🔊 소리 켜짐' : '🔇 소리 꺼짐';
-    btn.setAttribute('aria-pressed', soundOn ? 'true' : 'false');
-  }
+    function renderSummaryCards() {
+      const holes = getHoleSequence();
+      const firstLabel = state.startCourse === 'red' ? '전반 적색' : '전반 청색';
+      const secondLabel = state.startCourse === 'red' ? '후반 청색' : '후반 적색';
+      document.getElementById('summaryCourseTag').textContent = `${firstLabel} → ${secondLabel}`;
 
-  document.getElementById('soundBtn').addEventListener('click', function () {
-    soundOn = !soundOn;
-    showSound();
-    try {
-      localStorage.setItem(SOUND_KEY, soundOn ? 'on' : 'off');
-    } catch (err) {
-      showNotice('소리 설정을 저장하지 못했어요.', 'err', 3000);
-    }
-  });
+      const stats = [];
+      for (let p = 0; p < state.playerCount; p++) {
+        const name = (state.names[p] || '').trim() || DEFAULT_NAMES[p];
+        const scores = state.scores[p];
+        const frontSum = scores.slice(0, 9).reduce((a, v) => a + (typeof v === 'number' ? v : 0), 0);
+        const backSum = scores.slice(9, 18).reduce((a, v) => a + (typeof v === 'number' ? v : 0), 0);
+        const total = frontSum + backSum;
+        const completedCount = scores.filter((v) => typeof v === 'number').length;
+        const playedPar = scores.reduce((a, v, i) => a + (typeof v === 'number' ? holes[i].par : 0), 0);
+        const diff = total - playedPar;
 
-  // 팡파레 — 소리 파일 없이 휴대폰에서 직접 음을 만들어 1.5초쯤 울림
-  function playFanfare() {
-    if (!soundOn) return;
-    try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      if (!audioCtx) audioCtx = new AC();
-      if (audioCtx.state === 'suspended') audioCtx.resume();
-      const t0 = audioCtx.currentTime + 0.05;
-      // [음 높이(Hz), 시작(초), 길이(초)] — 도 미 솔 도~ 와 마지막 화음
-      const notes = [
-        [523.25, 0.00, 0.14], [659.25, 0.15, 0.14], [783.99, 0.30, 0.14],
-        [1046.5, 0.45, 0.30], [783.99, 0.78, 0.12],
-        [1046.5, 0.92, 0.60], [1318.5, 0.92, 0.60], [1568.0, 0.92, 0.60]
-      ];
-      notes.forEach(function (n) {
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.value = n[0];
-        const start = t0 + n[1], end = start + n[2];
-        gain.gain.setValueAtTime(0.0001, start);
-        gain.gain.exponentialRampToValueAtTime(0.25, start + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.0001, end);
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start(start);
-        osc.stop(end + 0.05);
+        stats.push({ playerIdx: p, name, frontSum, backSum, total, completedCount, diff });
+      }
+
+      // 타수가 입력된 경기자 우선, 적은 타수 순으로 순위 산정
+      const ranked = [...stats].sort((a, b) => {
+        if (a.completedCount === 0 && b.completedCount === 0) return a.playerIdx - b.playerIdx;
+        if (a.completedCount === 0) return 1;
+        if (b.completedCount === 0) return -1;
+        if (a.total !== b.total) return a.total - b.total;
+        return b.completedCount - a.completedCount;
       });
-    } catch (err) {
-      // 휴대폰이 소리를 막아도 앱은 그대로 동작
+
+      const container = document.getElementById('playerSummaryCards');
+      container.innerHTML = ranked.map((item, idx) => {
+        const rankLabel = item.completedCount > 0 ? `${idx + 1}위` : '-';
+        const diffLabel = item.completedCount === 0
+          ? '대기'
+          : (item.diff === 0 ? 'E (이븐)' : (item.diff > 0 ? `+${item.diff}` : `${item.diff}`));
+        const diffColor = item.diff < 0
+          ? 'text-sky-700 bg-sky-50'
+          : (item.diff > 0 ? 'text-rose-700 bg-rose-50' : 'text-emerald-800 bg-emerald-50');
+
+        return `
+          <div class="border border-gray-200 rounded-xl p-3 bg-gray-50/70">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="px-2 py-0.5 rounded-lg text-xs font-extrabold ${
+                  idx === 0 && item.completedCount > 0 ? 'bg-amber-400 text-amber-950' : 'bg-emerald-800 text-white'
+                } whitespace-nowrap">${rankLabel}</span>
+                <span class="font-extrabold text-base text-gray-900 whitespace-nowrap break-keep">${escapeHtml(item.name)}</span>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="text-xs font-extrabold px-2 py-0.5 rounded-md ${diffColor}">${diffLabel}</span>
+                <span class="text-lg font-black text-emerald-950">${item.completedCount > 0 ? item.total + '타' : '-'}</span>
+              </div>
+            </div>
+            <div class="flex items-center justify-between text-xs font-bold text-gray-600 mt-2 pt-2 border-t border-gray-200/80">
+              <span>${firstLabel}: <strong class="text-gray-900">${item.frontSum > 0 ? item.frontSum + '타' : '-'}</strong></span>
+              <span>${secondLabel}: <strong class="text-gray-900">${item.backSum > 0 ? item.backSum + '타' : '-'}</strong></span>
+              <span>진행: <strong class="text-emerald-800">${item.completedCount}/18홀</strong></span>
+            </div>
+          </div>`;
+      }).join('');
     }
-  }
 
-  // [지우기] 누르기 — 한 번 확인한 뒤 지움
-  function deleteRound(id) {
-    if (!confirm('이 기록을 지울까요?')) return;
-    const next = rounds.filter(function (r) { return r.id !== id; });
-    if (!writeRounds(next)) {
-      showNotice('기록을 지우지 못했어요.', 'err', 4000);
-      return;
+    function getScoreChip(score, par) {
+      const diff = score - par;
+      if (score === 1) return `<span class="inline-block px-2 py-0.5 rounded-full bg-amber-400 text-amber-950 font-black">${score}</span>`;
+      if (diff <= -2) return `<span class="inline-block px-2 py-0.5 rounded-full bg-indigo-600 text-white">${score}</span>`;
+      if (diff === -1) return `<span class="inline-block px-2 py-0.5 rounded-full bg-sky-600 text-white">${score}</span>`;
+      if (diff === 0) return `<span class="text-gray-900">${score}</span>`;
+      if (diff === 1) return `<span class="inline-block px-2 py-0.5 rounded-full bg-rose-100 text-rose-800">${score}</span>`;
+      return `<span class="inline-block px-2 py-0.5 rounded-full bg-rose-600 text-white">${score}</span>`;
     }
-    rounds = next;
-    showRounds();
-    showNotice('기록을 지웠어요', 'ok', 2500);
-  }
 
-  document.getElementById('saveBtn').addEventListener('click', saveRound);
-
-  // 처음 열 때: 날짜, 지난 기록, 임시 저장한 내용을 화면에 보여 주기
-  document.getElementById('today').textContent = dateText(todayKey());
-  // 인터넷이 없어도 열리도록 도우미 등록 (안 되는 휴대폰이면 그냥 넘어감)
-  if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
-    navigator.serviceWorker.register('sw.js').catch(function () {});
-  }
-
-  loadSound();
-  showSound();
-  loadOtherPars();
-  loadRounds();
-  showRounds();
-  loadPlayers();
-  loadDraft();
-  showCourse();
-  showHoles();
-  showMode();
-
-  // 앱을 켜 둔 채 날짜가 바뀐 경우: 화면으로 돌아왔을 때 확인
-  let shownDate = todayKey();
-  document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState !== 'visible') return;
-    const today = todayKey();
-    if (today === shownDate) return;
-    shownDate = today;
-    // 입력하던 칸에 타수가 있었는지
-    let had = false;
-    for (let p = 0; p < 4; p++) {
-      const sc = scoresOf(p);
-      if (sc && sc.some(function (v) { return v !== null; })) had = true;
+    function formatDiffBadge(diff) {
+      if (diff === 0) return '<span class="text-xs font-bold text-gray-500">(E)</span>';
+      if (diff < 0) return `<span class="text-xs font-extrabold text-sky-700">(${diff})</span>`;
+      return `<span class="text-xs font-extrabold text-rose-700">(+${diff})</span>`;
     }
-    // 입력칸(나와 함께 친 사람), 보던 홀, 결과표 상태 모두 비우기
-    for (let i = 0; i < 18; i++) {
-      scores[i] = null;
-      for (let p = 1; p < 4; p++) others[p][i] = null;
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
     }
-    curHole = 0;
-    showResult = false;
-    removeDraft();
-    // 맨 위 날짜, 화면, 오늘 평균을 새 날짜로
-    document.getElementById('today').textContent = dateText(today);
-    showHoles();
-    if (mode > 1) showMulti();
-    showRounds();
-    if (had) showNotice('어제 입력하다 만 기록은 지웠어요', 'ok', 3000);
-  });
-</script>
+
+    function renderAll() {
+      renderControls();
+      renderQuickMultiInput();
+      renderScoreTable();
+      renderSummaryCards();
+    }
+
+    renderAll();
+  </script>
+
+  <!-- 인터넷 없이도 열리게 + 새 버전이 올라오면 휴대폰에서 자동으로 새 화면으로 바뀌게 -->
+  <script>
+    (function () {
+      if (location.protocol.indexOf('http') !== 0) return;
+      var reloading = false;
+      function reloadOnce() {
+        if (reloading) return;
+        reloading = true;
+        location.reload();
+      }
+
+      // 도우미(sw.js) 등록. 새 도우미가 자리를 잡으면 화면을 한 번 새로 고침
+      if ('serviceWorker' in navigator) {
+        var hadController = !!navigator.serviceWorker.controller;
+        navigator.serviceWorker.addEventListener('controllerchange', function () {
+          if (hadController) reloadOnce();
+          hadController = true;
+        });
+        navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+          .then(function (reg) {
+            // 앱으로 돌아올 때마다 새 버전이 있는지 확인
+            document.addEventListener('visibilitychange', function () {
+              if (document.visibilityState === 'visible' && navigator.onLine) {
+                reg.update().catch(function () {});
+              }
+            });
+          })
+          .catch(function () {});
+      }
+    })();
+  </script>
 </body>
 </html>
